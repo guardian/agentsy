@@ -6,7 +6,7 @@
 // 2. It has a README.md at the root of the plugin.
 // 3. Its root plugin.json and any skills or MCP configuration meet key Agent Plugins v1.0.0 rules.
 // 4. Its name is unique, matches its directory and starts with a lowercase team slug and a dot.
-// 5. CODEOWNERS has an exact rule assigning the plugin to that team.
+// 5. CODEOWNERS assigns the plugin to that team, with repo-wide ownership allowed for devx-ai-and-automation.
 // 6. Its marketplace entry matches the manifest's name, description and version, and points to the plugin.
 // 7. If an existing plugin's files change, its version in both manifests differs from the base version.
 
@@ -307,14 +307,15 @@ function checkPluginName(dir, name, names) {
   if (dir !== `plugins/${name}`) report(path, `directory must be plugins/${name}`);
 }
 
-// Match the team prefix to an exact CODEOWNERS rule without looking up the team on GitHub.
+// Match exact plugin rules and, for the repo-owning team only, the catch-all.
 function checkOwnership(dir, name, codeowners) {
   const team = name.match(prefix)?.[1];
   if (!team) {
     report(`${dir}/plugin.json`, 'name must start with a lowercase team slug followed by a dot');
     return;
   }
-  const rule = codeowners.rules.findLast(([pattern]) => pattern === `/plugins/${name}/`);
+  const rule = codeowners.rules.findLast(([pattern]) =>
+    pattern === `/plugins/${name}/` || (team === 'devx-ai-and-automation' && pattern === '*'));
   if (!rule?.slice(1).includes(`@guardian/${team}`)) {
     report(codeowners.path, `missing owner for ${name}; add or update this rule: /plugins/${name}/ @guardian/${team}`);
   }

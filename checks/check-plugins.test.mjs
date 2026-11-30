@@ -14,7 +14,7 @@ const script = fileURLToPath(new URL('./check-plugins.mjs', import.meta.url));
 const dir = 'plugins/example.tools';
 const marketplace = '.github/plugin/marketplace.json';
 
-function fixture(t) {
+function fixture(t, name = 'example.tools') {
   const cwd = mkdtempSync(join(tmpdir(), 'plugin-checks-'));
   t.after(() => rmSync(cwd, { recursive: true }));
   const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
@@ -23,12 +23,13 @@ function fixture(t) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, typeof content === 'string' ? content : JSON.stringify(content));
   };
+  const dir = `plugins/${name}`;
   const manifest = {
     $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
-    name: 'example.tools', description: 'Example tools', version: '1.0.0',
+    name, description: 'Example tools', version: '1.0.0',
   };
   const entry = { name: manifest.name, description: manifest.description, version: manifest.version, source: `./${dir}` };
-  write('CODEOWNERS', `/${dir}/ @guardian/example\n`);
+  write('CODEOWNERS', `/${dir}/ @guardian/${name.split('.')[0]}\n`);
   write(marketplace, { plugins: [entry] });
   write(`${dir}/plugin.json`, manifest);
   write(`${dir}/README.md`, '# Example tools\n');
@@ -49,6 +50,27 @@ test('accepts a plugin with matching CODEOWNERS and ignores unrelated changes', 
   const { write, check } = fixture(t);
   write('README.md', '# Repo docs');
   assert.deepEqual(check(), { status: 0, output: 'Checked 1 plugins.\n' });
+});
+
+test('accepts repo-wide ownership for DevX AI and Automation plugins unless overridden', (t) => {
+  const name = 'devx-ai-and-automation.tools';
+  const { write, check } = fixture(t, name);
+  const catchAll = '* @guardian/devx-ai-and-automation\n';
+  write('CODEOWNERS', catchAll);
+  assert.deepEqual(check(), { status: 0, output: 'Checked 1 plugins.\n' });
+
+  write('CODEOWNERS', `${catchAll}/plugins/${name}/ @guardian/another\n`);
+  const { status, output } = check();
+  assert.equal(status, 1);
+  assert.ok(output.includes(`missing owner for ${name}`));
+});
+
+test('requires an explicit plugin ownership rule for other teams', (t) => {
+  const { write, check } = fixture(t);
+  write('CODEOWNERS', '* @guardian/devx-ai-and-automation @guardian/example\n');
+  const { status, output } = check();
+  assert.equal(status, 1);
+  assert.match(output, /missing owner for example\.tools/);
 });
 
 test('requires a marketplace version update for changed, untracked and deleted plugin files', (t) => {
