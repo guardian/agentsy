@@ -1,0 +1,11 @@
+{
+  "name": "cdk-migration",
+  "description": "Migrate CloudFormation YAML templates to GuCDK.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Guardian News & Media"
+  },
+  "repository": "https://github.com/guardian/agentsy",
+  "license": "Apache-2.0",
+  "keywords": ["cdk", "gucdk", "cloudformation", "aws"]
+}
