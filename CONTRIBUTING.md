@@ -38,8 +38,8 @@ To share a Copilot plugin for your stream, team, guild or other group:
 From the repository root:
 
 ```bash
-mise exec -- npm ci --prefix checks --ignore-scripts
-mise exec -- npm --prefix checks run check-plugins
+npm --prefix checks ci --ignore-scripts
+npm --prefix checks run check-plugins
 ```
 
 If the PR check fails, open the **Check plugins** step in GitHub Actions to see which files to fix.
