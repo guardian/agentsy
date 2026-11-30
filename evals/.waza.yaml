@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/waza/main/schemas/config.schema.json
+# Paths resolve from this directory
+paths:
+  skills: ../skills/
+  evals: ./
+defaults:
+  engine: copilot-sdk
+  model: claude-sonnet-5.5

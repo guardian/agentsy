@@ -1,2 +1,4 @@
 github:guardian/devenv 20261111-131338
 shellcheck latest
+github:microsoft/waza 0.41.0
+node 22.14.0

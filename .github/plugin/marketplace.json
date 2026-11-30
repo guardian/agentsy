@@ -21,6 +21,12 @@
       "source": "./plugins/feature-files"
     },
     {
+      "name": "cdk-migration",
+      "description": "Migrate CloudFormation YAML templates to GuCDK.",
+      "version": "1.0.0",
+      "source": "./plugins/cdk-migration"
+    },
+    {
       "name": "simplify-goal",
       "description": "Propose a simpler way of achieving our goals.",
       "version": "1.0.0",
