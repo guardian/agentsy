@@ -74,7 +74,7 @@
     // The listing of this page's own directory, which servers replace with index.html if there is one
     const dirs = (await listDir("./")).filter((n) => n.endsWith("/")).sort();
     if (!dirs.length) {
-      $("#notice").replaceChildren(h("div", { class: "notice" }, "No evals found. Serve them with `bin/serve`."));
+      $("#notice").replaceChildren(h("div", { class: "notice" }, "No evals found. Serve them with `evals/serve.sh`."));
       return;
     }
     $("#evals").replaceChildren(...await Promise.all(dirs.map(evalItem)));

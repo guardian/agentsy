@@ -5,7 +5,7 @@ description: >-
   guardian/workflow-frontend? Each task starts from the parent of a commit
   that wrapped a CloudFormation YAML in GuCDK (for workflow-frontend, plus the
   YAML it added), and invokes the skill on that YAML. There is
-  no baseline, so don't pass --baseline to bin/eval. Each task checks the YAML
+  no baseline, so don't pass --baseline to evals/evals.sh. Each task checks the YAML
   is unchanged (renaming it is fine), and the results.html next to this file shows
   the agent's diff next to the real commit's (fixtures/<task>/reference.diff)
   and the full trace.
