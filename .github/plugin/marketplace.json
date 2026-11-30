@@ -9,16 +9,16 @@
   },
   "plugins": [
     {
-      "name": "e2e-test-setup",
+      "name": "editorial-tools-modernisation.e2e-test-setup",
       "description": "Set up a self-contained e2e test suite: Testcontainers local stack, WireMock mocks and seeded fixtures, Playwright/BDD tests and a CI workflow. Requires the feature-files plugin.",
       "version": "1.0.0",
-      "source": "./plugins/e2e-test-setup"
+      "source": "./plugins/editorial-tools-modernisation.e2e-test-setup"
     },
     {
-      "name": "feature-files",
+      "name": "editorial-tools-modernisation.feature-files",
       "description": "Generate Cucumber/Gherkin feature files from templates and wire them to Playwright tests with playwright-bdd.",
       "version": "1.0.0",
-      "source": "./plugins/feature-files"
+      "source": "./plugins/editorial-tools-modernisation.feature-files"
     },
     {
       "name": "cdk-migration",
@@ -27,18 +27,22 @@
       "source": "./plugins/cdk-migration"
     },
     {
-      "name": "simplify-goal",
+      "name": "devx-ai-and-automation.simplify-goal",
       "description": "Propose a simpler way of achieving our goals.",
       "version": "1.0.0",
-      "source": "./skills/simplify-goal",
-      "strict": false
+      "source": "./plugins/devx-ai-and-automation.simplify-goal"
     },
     {
-      "name": "ec2-to-ecs",
+      "name": "devx-reliability-and-ops.ec2-to-ecs",
       "description": "Migrate applications from EC2 to ECS.",
       "version": "1.0.0",
-      "source": "./skills/ec2-to-ecs",
-      "strict": false
+      "source": "./plugins/devx-reliability-and-ops.ec2-to-ecs"
+    },
+    {
+      "name": "editorial-tools-modernisation.code-modernisation",
+      "description": "Port the Claude code-modernization workflow to Copilot: assess, test, upgrade, transform or rebuild, and verify preserved behavior, with Guardian testing practices and an HTML report.",
+      "version": "0.4.0",
+      "source": "./plugins/editorial-tools-modernisation.code-modernisation"
     }
   ]
 }

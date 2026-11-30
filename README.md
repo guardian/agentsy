@@ -110,10 +110,13 @@ This repository is a GitHub Copilot CLI plugin marketplace, which is defined in
 After running `agentsy install`, install a plugin from the marketplace with:
 
 ```bash
-copilot plugin install simplify-goal@agentsy
+copilot plugin install devx-ai-and-automation.simplify-goal@agentsy
 ```
 
 A new slash command `/simplify-goal` should now be available in your CLI session.
+
+To share a plugin for your stream, team or guild, see the
+[plugin contribution guide](CONTRIBUTING.md).
 
 ## Development
 
