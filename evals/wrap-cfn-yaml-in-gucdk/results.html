@@ -760,7 +760,7 @@
     await refreshResults();
     if (!select.options.length) {
       $("#notice").replaceChildren(h("div", { class: "notice" },
-        "No results found. Run `bin/eval wrap-cfn-yaml-in-gucdk`, and serve them with `bin/serve`."));
+        "No results found. Run `evals/evals.sh wrap-cfn-yaml-in-gucdk`, and serve them with `evals/serve.sh`."));
     }
     setInterval(() => refreshResults().catch(() => {}), 3000);
   }
