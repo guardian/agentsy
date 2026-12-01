@@ -19,3 +19,4 @@ modules:
 
 forwardPorts:
   - 3100
+  - 37131
