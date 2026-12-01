@@ -1,6 +1,11 @@
 # How waza works
 
-[Waza](https://github.com/microsoft/waza) runs an agent against a set of tasks, checks what it did with graders and records the outcome of each run. The diagrams use the [wrap-cfn-yaml-in-gucdk](wrap-cfn-yaml-in-gucdk/eval.yaml) eval as an example.
+[Waza](https://github.com/microsoft/waza) is a cli tool for running evals. It runs a set of tasks performed by independent copilot agents, evaluates the results using graders, and records the outcome in a json blob.
+
+
+To illustrate the architecture, let's dive into the [wrap-cfn-yaml-in-gucdk](wrap-cfn-yaml-in-gucdk/eval.yaml) eval as an example.
+
+An eval defines configuration and a set of tasks.
 
 ```mermaid
 flowchart TB
@@ -16,7 +21,7 @@ flowchart TB
     end
 ```
 
-The [flexible-restorer](wrap-cfn-yaml-in-gucdk/tasks/flexible-restorer.yaml) task defines the agent's inputs and the graders that check its work.
+Each task defines input configuration and a set of graders. Here's what the [flexible-restorer](wrap-cfn-yaml-in-gucdk/tasks/flexible-restorer.yaml) task looks like.
 
 ```mermaid
 flowchart TB
@@ -30,7 +35,7 @@ flowchart TB
     end
 ```
 
-Each task is then run `trials_per_task` times, and each of those trials goes through the following steps.
+ Given LLMs are non-deterministic, the system is set up to run multiple "trials" per task, so as to calculate a % reliability for completing the task successfully.
 
 ```mermaid
 flowchart TB
@@ -44,16 +49,3 @@ flowchart TB
         graders --> result["<b>Trial result JSON</b>"]
     end
 ```
-
-## Vocabulary
-
-- An **eval** (`eval.yaml`, which waza's docs also call a suite) selects task-file paths, runtime settings and graders.
-- A **task** supplies a prompt, inputs and expected behaviour, and it can have follow-ups and checkpoints.
-- A **trial** is one measured run of a task. Independently repeated trials (`trials_per_task`) produce separate run results rather than a preserved retry history.
-- An **attempt** is one execution within a trial, and `max_attempts` permits retries within that same trial rather than adding independent trials.
-- A **scenario** declares a workflow under eval schema `2.0`, while task and result formats remain separately versioned as `1.x`. Legacy skill suites still work.
-- **Skills** (`SKILL.md`) and **custom agents** (`.agent.md`) provide optional instructions and tool policy, but they are not a substitute for the task's checks.
-
-## Retries
-
-For ordinary retries, the trial result keeps the final attempt's response, grader verdicts and status, together with the number of attempts (`attempts`). Earlier attempt outputs and verdicts are not kept in that trial's result, so a later success can replace an earlier failure. When retries occurred, opt-in evidence records `prior_attempts: not_preserved` rather than a full attempt history. Usage accounting still includes the reported usage of discarded attempts, because discarding their outputs does not undo their costs or any external side effects.
