@@ -24,7 +24,7 @@ config:
   inject_skill_body: true
   # Only the skill under test, not every skill in the cdk-migration plugin
   skill_directories:
-    - ../../plugins/cdk-migration/skills/wrap-cfn-yaml-in-gucdk
+    - ../../plugins/devx-ai-and-automation.cdk-migration/skills/wrap-cfn-yaml-in-gucdk
 
 hooks:
   before_run:

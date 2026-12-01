@@ -1,5 +1,6 @@
 {
-  "name": "cdk-migration",
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "devx-ai-and-automation.cdk-migration",
   "description": "Migrate CloudFormation YAML templates to GuCDK.",
   "version": "1.0.0",
   "author": {
