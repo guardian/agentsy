@@ -15,6 +15,7 @@
     }
   },
   "forwardPorts" : [
+    3100
   ],
   "image" : "mcr.microsoft.com/devcontainers/base:ubuntu26.04",
   "remoteUser" : "vscode",
