@@ -1,42 +1,101 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/waza/main/schemas/eval.schema.json
 name: wrap-cfn-yaml-in-gucdk
 description: >-
   What does /wrap-cfn-yaml-in-gucdk change in guardian/flexible-restorer and
-  guardian/workflow-frontend? Each task starts from the parent of a commit
+  guardian/workflow-frontend? Each stimulus starts from the parent of a commit
   that wrapped a CloudFormation YAML in GuCDK (for workflow-frontend, plus the
-  YAML it added), and invokes the skill on that YAML. There is
-  no baseline, so don't pass --baseline to evals/evals.sh. Each task checks the YAML
-  is unchanged (renaming it is fine), and the results.html next to this file shows
-  the agent's diff next to the real commit's (fixtures/<task>/reference.diff)
-  and the full trace.
-skill: wrap-cfn-yaml-in-gucdk
-schemaVersion: "1.2"
+  YAML it added), and invokes the skill on that YAML. Each stimulus checks the
+  YAML is unchanged (renaming it is fine), and the results.html next to this
+  file shows the agent's diff next to the real commit's
+  (fixtures/<stimulus>/reference.diff) and the full trace.
 version: "1.0"
+type: capability
 
-# Relative paths (hooks, repos[].source) resolve from the working directory, so run waza from this directory
-config:
-  trials_per_task: 1
-  timeout_seconds: 1800
-  parallel: false
+# Run with evals/evals.sh, which runs hooks/*.sh first and passes ${EVAL_DIR}, this directory, for the graders.
+# Relative paths (skills, git.source) resolve from this directory. Grader names must be unique across the file, so
+# each starts with its stimulus's name, which results.html leaves out.
+defaults:
+  runs: 1
+  timeout: 30m
   executor: copilot-sdk
   model: claude-sonnet-5.5
-  # The SDK doesn't expand slash commands, so put the skill in context for /wrap-cfn-yaml-in-gucdk to refer to
-  inject_skill_body: true
+
+agent_environment:
   # Only the skill under test, not every skill in the cdk-migration plugin
-  skill_directories:
+  skills:
     - ../../plugins/devx-ai-and-automation.cdk-migration/skills/wrap-cfn-yaml-in-gucdk
+  env:
+    # The clones have no git remote, so GuCDK takes the gu:repo tag from this CDK context
+    CDK_CONTEXT_JSON: '{"repository_url":"https://github.com/guardian/repository"}'
 
-hooks:
-  before_run:
-    - command: bash hooks/clone-repos.sh
-      error_on_fail: true
+stimuli:
+  - name: flexible-restorer
+    # Starts from the parent of guardian/flexible-restorer@a2c51bc8, which has no cdk/ project yet
+    prompt: /wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml
+    agent_environment:
+      git:
+        type: worktree
+        # Fetched by hooks/clone-repos.sh
+        source: .repos/flexible-restorer
+        ref: adca2a25887bfd74723458a536958857774d37b7
+    graders:
+      - type: program
+        name: flexible-restorer-generated-diff
+        config:
+          program: bash
+          args: ["${EVAL_DIR}/graders/diff.sh", adca2a25887bfd74723458a536958857774d37b7]
+      - type: program
+        name: flexible-restorer-yaml-unchanged
+        config:
+          program: bash
+          args: ["${EVAL_DIR}/graders/yaml-unchanged.sh", adca2a25887bfd74723458a536958857774d37b7, cloudformation/restorer.yaml]
+      - type: program
+        name: flexible-restorer-no-files-missing-from-diff
+        config:
+          program: bash
+          args:
+            - ${EVAL_DIR}/graders/no-files-missing-from-diff.sh
+            - adca2a25887bfd74723458a536958857774d37b7
+            - .github/workflows/ci.yml
+            - "**/cdk/bin/cdk.ts"
+            - "**/cdk/lib/__snapshots__/restorer2.test.ts.snap"
+            - "**/cdk/lib/restorer2.test.ts"
+            - "**/cdk/lib/restorer2.ts"
+            - "**/cdk/package-lock.json"
+            - "**/cdk/package.json"
+            - riff-raff.yaml
 
-metrics:
-  - name: task_completion
-    weight: 1.0
-    threshold: 1.0
-
-# Each task has a generated_diff grader, which records the agent's diff for results.html and fails if it's empty
-
-tasks:
-  - "tasks/*.yaml"
+  - name: workflow-frontend
+    # Starts from the parent of guardian/workflow-frontend@af0f8551 plus the YAML it added, so there's no cdk/ project yet
+    prompt: /wrap-cfn-yaml-in-gucdk cloudformation/workflow-frontend.cfn.yaml
+    agent_environment:
+      git:
+        type: worktree
+        # Made by hooks/clone-repos.sh
+        source: .repos/workflow-frontend
+        ref: 59c2298f62506a01de8e84d8466c173e06822fa4
+    graders:
+      - type: program
+        name: workflow-frontend-generated-diff
+        config:
+          program: bash
+          args: ["${EVAL_DIR}/graders/diff.sh", 59c2298f62506a01de8e84d8466c173e06822fa4]
+      - type: program
+        name: workflow-frontend-yaml-unchanged
+        config:
+          program: bash
+          args: ["${EVAL_DIR}/graders/yaml-unchanged.sh", 59c2298f62506a01de8e84d8466c173e06822fa4, cloudformation/workflow-frontend.cfn.yaml]
+      - type: program
+        name: workflow-frontend-no-files-missing-from-diff
+        config:
+          program: bash
+          args:
+            - ${EVAL_DIR}/graders/no-files-missing-from-diff.sh
+            - 59c2298f62506a01de8e84d8466c173e06822fa4
+            - .github/workflows/ci.yml
+            - "**/cdk/bin/cdk.ts"
+            - "**/cdk/lib/__snapshots__/workflow-frontend.test.ts.snap"
+            - "**/cdk/lib/workflow-frontend.test.ts"
+            - "**/cdk/lib/workflow-frontend.ts"
+            - "**/cdk/package-lock.json"
+            - "**/cdk/package.json"
+            - conf/riff-raff.yaml

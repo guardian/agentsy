@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps local repos of the tasks' starting commits: waza can only check out tasks' commits (as git worktrees) from a local repo.
+# Keeps local repos of the stimuli's starting commits: vally checks out git worktrees from a local repo. evals/evals.sh runs this before vally, which has no hooks.
 set -euo pipefail
 
 # Outside this repo, as worktrees' .git files point at it, so the agent can't stumble on the skill
@@ -23,7 +23,7 @@ export GIT_INDEX_FILE="$clone/.git/start-index"
 git -C "$clone" read-tree $base
 yaml=$(git -C "$clone" hash-object -w --stdin < "$(dirname "$0")/../fixtures/workflow-frontend/workflow-frontend.cfn.yaml")
 git -C "$clone" update-index --add --cacheinfo "100644,$yaml,cloudformation/workflow-frontend.cfn.yaml"
-# Fixed author and dates, so the commit is the one tasks/workflow-frontend.yaml pins
+# Fixed author and dates, so the commit is the one eval.yaml pins
 start=$(GIT_AUTHOR_NAME=eval GIT_AUTHOR_EMAIL=eval@example.com GIT_AUTHOR_DATE='@0 +0000' \
 	GIT_COMMITTER_NAME=eval GIT_COMMITTER_EMAIL=eval@example.com GIT_COMMITTER_DATE='@0 +0000' \
 	git -C "$clone" commit-tree "$(git -C "$clone" write-tree)" -p $base -m "Add the CloudFormation template")
