@@ -134,3 +134,7 @@ Run the shell tests (which require `jq`) and ShellCheck with:
 tests/agentsy-test.sh
 shellcheck agentsy scripts/openai-copilot scripts/lib/*.sh tests/*.sh
 ```
+
+## Evals
+
+We have began adding support for defining evals for skills in `./evals`. This feature is still at a proof-of-concept level and is subject to change. For the latest information check the `./evals/README.md`.
