@@ -17,7 +17,7 @@ flowchart TB
     end
     subgraph eval["<b>Eval</b> · wrap-cfn-yaml-in-gucdk"]
         direction TB
-        config["<b>Defaults</b><br/>model: claude-sonnet-5.5<br/>runs: 1 · timeout: 30m"]
+        config["<b>Defaults</b><br/>model: claude-sonnet-5.5<br/>runs: 3 · timeout: 30m"]
         flexible["<b>Stimulus</b> · flexible-restorer<br/>Run prompt #quot;/wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml#quot;"]
         workflow["<b>Stimulus</b> · workflow-frontend<br/>Run prompt #quot;/wrap-cfn-yaml-in-gucdk cloudformation/workflow-frontend.cfn.yaml#quot;"]
         config ~~~ flexible & workflow

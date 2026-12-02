@@ -19,7 +19,7 @@ type: capability
 # named-live-stacks wants each stage's stack in cdk/bin/cdk.ts to name the live CloudFormation stack Riff-Raff
 # deploys to, and uploaded-stage-templates wants CI to upload each stage's template rather than all of cdk.out.
 defaults:
-  runs: 1
+  runs: 3
   timeout: 30m
   executor: copilot-sdk
   model: claude-sonnet-5.5
