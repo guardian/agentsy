@@ -29,9 +29,8 @@ failed=()
 for eval_dir in "${eval_dirs[@]}"; do
   name="$(basename "$eval_dir")"
   echo "Running $name"
-  # EVAL_DIR lets graders' commands, which run in the agent's workspace, find their scripts
   if ! mise exec -- vally eval --eval-spec "$eval_dir/eval.yaml" --output-dir "$eval_dir/results" \
-    --param EVAL_DIR="$eval_dir" --require-pass --verbose "$@"; then
+    --require-pass --verbose "$@"; then
     failed+=("$name")
   fi
 done

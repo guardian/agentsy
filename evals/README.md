@@ -2,7 +2,7 @@
 
 [Vally](https://microsoft.github.io/vally) is a CLI tool for running evals. It sends a set of stimuli (prompts) to independent Copilot agents, scores what they did using graders, and records the outcome in a `results.jsonl` file.
 
-Run an eval with `evals/evals.sh <eval>`, and view the results with `evals/serve.sh`. `evals.sh` passes the eval's directory to vally as the `EVAL_DIR` param, because program graders run in the agent's workspace and need it to find their scripts.
+Run an eval with `evals/evals.sh <eval>`, and view the results with `evals/serve.sh`.
 
 To illustrate the architecture, let's dive into the [wrap-cfn-yaml-in-gucdk](wrap-cfn-yaml-in-gucdk/eval.yaml) eval as an example.
 
@@ -31,7 +31,7 @@ flowchart TB
         inputs["<b>Agent environment</b><br/>prompt: #quot;/wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml#quot;<br/>git clone: guardian/flexible-restorer at adca2a25"]
         generated_diff["<b>Grader</b> · generated-diff<br/>The agent changed something"]
         yaml_unchanged["<b>Grader</b> · yaml-unchanged<br/>restorer.yaml is unchanged, or only renamed"]
-        no_missing["<b>Grader</b> · no-files-missing-from-diff<br/>cdk/ project, ci.yml and riff-raff.yaml are changed"]
+        no_missing["<b>Graders</b> · changed-*<br/>cdk/ project, ci.yml and riff-raff.yaml are changed, one grader each"]
         inputs ~~~ generated_diff & yaml_unchanged & no_missing
     end
 ```
@@ -51,4 +51,4 @@ flowchart TB
     end
 ```
 
-Vally copies the skills under test into the root of the agent's workspace, so graders that diff against a commit leave them out.
+The graders are vally's built-in `diff-contains` and `diff-not-contains`, which match regexes against the diff of the agent's workspace from just before the agent starts. That diff leaves out the skills vally copies into the workspace and any setup, such as a commit made by `commands`.
