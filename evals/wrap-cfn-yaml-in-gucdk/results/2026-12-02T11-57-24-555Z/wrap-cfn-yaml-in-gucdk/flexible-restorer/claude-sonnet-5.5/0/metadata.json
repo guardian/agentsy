@@ -1,0 +1,17 @@
+{
+  "evalName": "wrap-cfn-yaml-in-gucdk",
+  "evalFilePath": "/workspaces/agentsy/evals/wrap-cfn-yaml-in-gucdk/eval.yaml",
+  "variant": "main",
+  "stimulusName": "flexible-restorer",
+  "trialId": "/workspaces/agentsy/evals/wrap-cfn-yaml-in-gucdk/eval.yaml::main::claude-sonnet-5.5::flexible-restorer::trial-0",
+  "executorName": "copilot-sdk",
+  "model": "claude-sonnet-5.5",
+  "attemptIndex": 0,
+  "startedAt": "2026-12-02T11:57:24.581Z",
+  "status": "success",
+  "trajectoryId": "a80503f0-9d55-4a20-9434-07c7d302da27",
+  "executorSessionId": "a2b0ddd1-8a4a-4443-a9b4-ffebb7219f60",
+  "completedAt": "2026-12-02T11:58:50.467Z",
+  "logSource": "native",
+  "eventsPath": "/workspaces/agentsy/evals/wrap-cfn-yaml-in-gucdk/results/2026-12-02T11-57-24-555Z/wrap-cfn-yaml-in-gucdk/flexible-restorer/claude-sonnet-5.5/0/events.jsonl"
+}
