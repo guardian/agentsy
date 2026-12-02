@@ -29,11 +29,6 @@ failed=()
 for eval_dir in "${eval_dirs[@]}"; do
   name="$(basename "$eval_dir")"
   echo "Running $name"
-  # vally has no hooks, so an eval's setup, such as fetching repos, is in its hooks/*.sh
-  for hook in "$eval_dir"/hooks/*.sh; do
-    [[ -e $hook ]] || continue
-    bash "$hook" || { failed+=("$name"); continue 2; }
-  done
   # EVAL_DIR lets graders' commands, which run in the agent's workspace, find their scripts
   if ! mise exec -- vally eval --eval-spec "$eval_dir/eval.yaml" --output-dir "$eval_dir/results" \
     --param EVAL_DIR="$eval_dir" --require-pass --verbose "$@"; then

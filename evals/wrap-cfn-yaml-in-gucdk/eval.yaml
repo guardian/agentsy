@@ -10,8 +10,8 @@ description: >-
 version: "1.0"
 type: capability
 
-# Run with evals/evals.sh, which runs hooks/*.sh first and passes ${EVAL_DIR}, this directory, for the graders.
-# Relative paths (skills, git.source) resolve from this directory. Grader names must be unique across the file, so
+# Run with evals/evals.sh, which passes ${EVAL_DIR}, this directory, for the graders.
+# Relative paths (skills, files) resolve from this directory. Grader names must be unique across the file, so
 # each starts with its stimulus's name, which results.html leaves out.
 defaults:
   runs: 1
@@ -23,6 +23,9 @@ agent_environment:
   # Only the skill under test, not every skill in the cdk-migration plugin
   skills:
     - ../../plugins/devx-ai-and-automation.cdk-migration/skills/wrap-cfn-yaml-in-gucdk
+  # Each stimulus shallow-clones only its starting commit, and the remote goes so the agent can't fetch the real migration
+  commands:
+    - git remote remove origin
   env:
     # The clones have no git remote, so GuCDK takes the gu:repo tag from this CDK context
     CDK_CONTEXT_JSON: '{"repository_url":"https://github.com/guardian/repository"}'
@@ -33,10 +36,10 @@ stimuli:
     prompt: /wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml
     agent_environment:
       git:
-        type: worktree
-        # Fetched by hooks/clone-repos.sh
-        source: .repos/flexible-restorer
+        type: clone
+        url: https://github.com/guardian/flexible-restorer.git
         ref: adca2a25887bfd74723458a536958857774d37b7
+        shallow: 1
     graders:
       - type: program
         name: flexible-restorer-generated-diff
@@ -69,28 +72,34 @@ stimuli:
     prompt: /wrap-cfn-yaml-in-gucdk cloudformation/workflow-frontend.cfn.yaml
     agent_environment:
       git:
-        type: worktree
-        # Made by hooks/clone-repos.sh
-        source: .repos/workflow-frontend
-        ref: 59c2298f62506a01de8e84d8466c173e06822fa4
+        type: clone
+        url: https://github.com/guardian/workflow-frontend.git
+        ref: c66728e0e5c3c6bbd2a57735170194f2e0b52d01
+        shallow: 1
+      files:
+        - src: fixtures/workflow-frontend/workflow-frontend.cfn.yaml
+          dest: cloudformation/workflow-frontend.cfn.yaml
+      # Commits the YAML and tags the result, which the graders diff against
+      commands:
+        - git add cloudformation/workflow-frontend.cfn.yaml && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Add the CloudFormation template' && git tag eval-start
     graders:
       - type: program
         name: workflow-frontend-generated-diff
         config:
           program: bash
-          args: ["${EVAL_DIR}/graders/diff.sh", 59c2298f62506a01de8e84d8466c173e06822fa4]
+          args: ["${EVAL_DIR}/graders/diff.sh", eval-start]
       - type: program
         name: workflow-frontend-yaml-unchanged
         config:
           program: bash
-          args: ["${EVAL_DIR}/graders/yaml-unchanged.sh", 59c2298f62506a01de8e84d8466c173e06822fa4, cloudformation/workflow-frontend.cfn.yaml]
+          args: ["${EVAL_DIR}/graders/yaml-unchanged.sh", eval-start, cloudformation/workflow-frontend.cfn.yaml]
       - type: program
         name: workflow-frontend-no-files-missing-from-diff
         config:
           program: bash
           args:
             - ${EVAL_DIR}/graders/no-files-missing-from-diff.sh
-            - 59c2298f62506a01de8e84d8466c173e06822fa4
+            - eval-start
             - .github/workflows/ci.yml
             - "**/cdk/bin/cdk.ts"
             - "**/cdk/lib/__snapshots__/workflow-frontend.test.ts.snap"
