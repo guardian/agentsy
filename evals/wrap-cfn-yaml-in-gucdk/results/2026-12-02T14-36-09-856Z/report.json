@@ -1,0 +1,13 @@
+{
+  "runId": "cc145779-5ce6-41c9-a2d5-171c9de162ac",
+  "version": "0.21.0",
+  "status": "completed",
+  "wallMs": 171415,
+  "plannedOrder": [
+    "wrap-cfn-yaml-in-gucdk\u0000flexible-restorer",
+    "wrap-cfn-yaml-in-gucdk\u0000workflow-frontend"
+  ],
+  "descriptions": {
+    "wrap-cfn-yaml-in-gucdk": "What does /wrap-cfn-yaml-in-gucdk change in guardian/flexible-restorer and guardian/workflow-frontend? Each stimulus starts from the parent of a commit that wrapped a CloudFormation YAML in GuCDK (for workflow-frontend, plus the YAML it added), and invokes the skill on that YAML. Each stimulus checks the YAML is unchanged (renaming it is fine), and each run's report.html shows the agent's diff next to the real commit's (fixtures/<stimulus>/reference.diff) and the full trace."
+  }
+}
