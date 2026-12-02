@@ -1,0 +1,17 @@
+{
+  "evalName": "wrap-cfn-yaml-in-gucdk",
+  "evalFilePath": "/workspaces/agentsy/evals/wrap-cfn-yaml-in-gucdk/eval.yaml",
+  "variant": "main",
+  "stimulusName": "workflow-frontend",
+  "trialId": "/workspaces/agentsy/evals/wrap-cfn-yaml-in-gucdk/eval.yaml::main::claude-sonnet-5.5::workflow-frontend::trial-2",
+  "executorName": "copilot-sdk",
+  "model": "claude-sonnet-5.5",
+  "trialIndex": 2,
+  "startedAt": "2026-12-02T17:23:54.852Z",
+  "status": "success",
+  "trajectoryId": "964cc674-6531-488a-b364-8f6f2f64c41e",
+  "executorSessionId": "d4225be3-808f-49b9-8bbd-7df23e1fd052",
+  "completedAt": "2026-12-02T17:25:56.280Z",
+  "logSource": "native",
+  "eventsPath": "/workspaces/agentsy/evals/wrap-cfn-yaml-in-gucdk/results/2026-12-02T17-22-27-338Z/wrap-cfn-yaml-in-gucdk/workflow-frontend/claude-sonnet-5.5/2/events.jsonl"
+}

@@ -37,6 +37,9 @@ stimuli:
   - name: flexible-restorer
     # Starts from the parent of guardian/flexible-restorer@a2c51bc8, which has no cdk/ project yet
     prompt: /wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml
+    # The real commit's diff. vally eval ignores it, but report.html shows it
+    golden_patch:
+      path: fixtures/flexible-restorer/reference.diff
     agent_environment:
       git:
         type: clone
@@ -84,6 +87,8 @@ stimuli:
   - name: workflow-frontend
     # Starts from the parent of guardian/workflow-frontend@af0f8551 plus the YAML it added, so there's no cdk/ project yet
     prompt: /wrap-cfn-yaml-in-gucdk cloudformation/workflow-frontend.cfn.yaml
+    golden_patch:
+      path: fixtures/workflow-frontend/reference.diff
     agent_environment:
       git:
         type: clone
