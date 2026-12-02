@@ -2,7 +2,7 @@
 
 [Vally](https://microsoft.github.io/vally) is a CLI tool for running evals. It sends a set of stimuli (prompts) to independent Copilot agents, scores what they did using graders, and records the outcome in a `results.jsonl` file.
 
-Run an eval with `evals/evals.sh <eval>`, and view the results with `evals/serve.sh`.
+Run an eval with `evals/evals.sh <eval>`, and view the results with `evals/serve.sh`. Each eval's `results.html` shows its vally runs from their `results.jsonl`, and `waza-results.html` the waza runs from before the evals moved to vally. Each page reads its own format and builds the page with the presentation shared in [results-view.js](results-view.js) and [results.css](results.css).
 
 To illustrate the architecture, let's dive into the [wrap-cfn-yaml-in-gucdk](wrap-cfn-yaml-in-gucdk/eval.yaml) eval as an example.
 

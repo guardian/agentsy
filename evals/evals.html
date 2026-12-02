@@ -27,6 +27,7 @@
   a.eval, div.eval { display: block; border: 1px solid var(--zinc-700); background: var(--zinc-800); border-radius: 8px; padding: 16px; color: inherit; text-decoration: none; }
   a.eval:hover, a.eval:focus-visible { border-color: var(--blue); outline: none; }
   .name { font-weight: 600; }
+  .kind { font-weight: 400; color: var(--zinc-400); }
   .meta { font-size: 14px; color: var(--zinc-400); }
   .notice { border: 1px solid var(--zinc-700); border-left: 3px solid var(--yellow); background: var(--zinc-800); border-radius: 8px; padding: 12px 16px; font-size: 14px; }
 </style>
@@ -59,15 +60,28 @@
     return [...new Set(names)];
   }
 
-  async function evalItem(dir) {
+  // An eval's results pages, each showing the runs in its format
+  const PAGES = [
+    { page: "results.html", label: "vally", has: (files) => files.includes("results.jsonl") },
+    { page: "waza-results.html", label: "waza", has: (files) => files.some((f) => f.endsWith(".json")) },
+  ];
+
+  async function evalItems(dir) {
     const name = dir.replace(/\/$/, "");
-    const [files, runs] = await Promise.all([listDir(dir), listDir(`${dir}results/`)]);
-    const latest = runs.filter((n) => n.endsWith("/")).sort().at(-1)?.replace(/\/$/, "");
-    const meta = h("div", { class: "meta" },
-      runs.length ? `${runs.length} result${runs.length === 1 ? "" : "s"}, latest ${latest}` : "No results yet");
-    return h("li", {}, files.includes("results.html")
-      ? h("a", { class: "eval", href: `${dir}results.html` }, h("div", { class: "name" }, name), meta)
-      : h("div", { class: "eval" }, h("div", { class: "name" }, name), meta, h("div", { class: "meta" }, "No results.html")));
+    const [files, runDirs] = await Promise.all([listDir(dir), listDir(`${dir}results/`)]);
+    const runs = await Promise.all(runDirs.filter((n) => n.endsWith("/")).sort()
+      .map(async (run) => [run.replace(/\/$/, ""), await listDir(`${dir}results/${run}`)]));
+    const pages = PAGES.filter((p) => files.includes(p.page));
+    if (!pages.length) {
+      return [h("li", {}, h("div", { class: "eval" }, h("div", { class: "name" }, name), h("div", { class: "meta" }, "No results.html")))];
+    }
+    return pages.map((p) => {
+      const own = runs.filter(([, f]) => p.has(f)).map(([run]) => run);
+      const meta = h("div", { class: "meta" },
+        own.length ? `${own.length} result${own.length === 1 ? "" : "s"}, latest ${own.at(-1)}` : "No results yet");
+      return h("li", {}, h("a", { class: "eval", href: `${dir}${p.page}` },
+        h("div", { class: "name" }, name, h("span", { class: "kind" }, ` · ${p.label}`)), meta));
+    });
   }
 
   async function init() {
@@ -77,7 +91,7 @@
       $("#notice").replaceChildren(h("div", { class: "notice" }, "No evals found. Serve them with `evals/serve.sh`."));
       return;
     }
-    $("#evals").replaceChildren(...await Promise.all(dirs.map(evalItem)));
+    $("#evals").replaceChildren(...(await Promise.all(dirs.map(evalItems))).flat());
   }
 
   init().catch((e) => $("#notice").replaceChildren(h("div", { class: "notice" }, String(e))));
