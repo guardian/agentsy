@@ -15,7 +15,9 @@ type: capability
 #
 # The graders read the diff of the workspace from just before the agent starts, so it leaves out the skill and
 # the setup. Git's rename detection means a renamed but unchanged YAML has no "--- a/<yaml>" line, and only an
-# added or modified file has a "+++ b/<path>" line.
+# added or modified file has a "+++ b/<path>" line. Graders that need two added lines use a lookahead for each:
+# named-live-stacks wants each stage's stack in cdk/bin/cdk.ts to name the live CloudFormation stack Riff-Raff
+# deploys to, and uploaded-stage-templates wants CI to upload each stage's template rather than all of cdk.out.
 defaults:
   runs: 1
   timeout: 30m
@@ -74,6 +76,12 @@ stimuli:
       - type: diff-contains
         name: flexible-restorer-changed-riff-raff
         config: { pattern: '(?m)^\+\+\+ b/riff-raff\.yaml$' }
+      - type: diff-contains
+        name: flexible-restorer-named-live-stacks
+        config: { pattern: '(?s)^(?=.*\n\+\s*cloudFormationStackName:\s*["'']Flexible-Restorer-CODE["''])(?=.*\n\+\s*cloudFormationStackName:\s*["'']Flexible-Restorer-PROD["''])' }
+      - type: diff-contains
+        name: flexible-restorer-uploaded-stage-templates
+        config: { pattern: '(?s)^(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-CODE\.template\.json\n)(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-PROD\.template\.json\n)' }
 
   - name: workflow-frontend
     # Starts from the parent of guardian/workflow-frontend@af0f8551 plus the YAML it added, so there's no cdk/ project yet
@@ -121,3 +129,9 @@ stimuli:
       - type: diff-contains
         name: workflow-frontend-changed-riff-raff
         config: { pattern: '(?m)^\+\+\+ b/conf/riff-raff\.yaml$' }
+      - type: diff-contains
+        name: workflow-frontend-named-live-stacks
+        config: { pattern: '(?s)^(?=.*\n\+\s*cloudFormationStackName:\s*["'']Workflow-Frontend-CODE["''])(?=.*\n\+\s*cloudFormationStackName:\s*["'']Workflow-Frontend-PROD["''])' }
+      - type: diff-contains
+        name: workflow-frontend-uploaded-stage-templates
+        config: { pattern: '(?s)^(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-CODE\.template\.json\n)(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-PROD\.template\.json\n)' }
