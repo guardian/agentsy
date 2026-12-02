@@ -1,5 +1,5 @@
 // Tests the HTML reporter: converting a trial's result, rendering agent-controlled text safely, picking a task with
-// no JavaScript, and writing report.html into the run's output directory.
+// no JavaScript, writing report.html into the run's output directory, and rebuilding it with a judge's verdicts.
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { HtmlReporter } from "./index.js";
 import { renderReport } from "./render.js";
-import { toTrial } from "./trial.js";
+import { rerender } from "./rerender.js";
+import { fromRecord, toTrial } from "./trial.js";
 
 const DIFF = `diff --git a/cdk/lib/stack.ts b/cdk/lib/stack.ts
 new file mode 100644
@@ -101,6 +102,54 @@ test("HtmlReporter writes report.html into the run's output directory, with the 
   assert.ok(html.includes("export class Stack {}"));
   assert.ok(html.includes("vally 9.9.9 · run run-1"));
   assert.ok(!html.includes("may be missing trials"));
+  assert.deepEqual(JSON.parse(readFileSync(join(outDir, "report.json"), "utf8")).plannedOrder, ["demo\u0000restorer"]);
+});
+
+// A trial event as vally records it in results.jsonl, with its diff in a sidecar file
+function trialRecord({ item, result }) {
+  const { workspacePatch, ...trajectory } = result.trajectory;
+  return {
+    type: "trial-result", runId: "run-1", itemId: `${item.evalFilePath}::main::${item.model}::${item.stimulus.name}::trial-${item.trialIndex ?? 0}`,
+    evalName: item.evalName, evalFilePath: item.evalFilePath, stimulus: item.stimulus.name, model: item.model,
+    status: result.status, durationMs: result.durationMs, gradeResult: result.grade,
+    trajectory: { ...trajectory, id: "trajectory-1", diffPath: "diffs/0000.diff" },
+  };
+}
+
+test("fromRecord turns a results.jsonl record into the trial its trial event gives", () => {
+  const event = trialEvent({
+    trialIndex: 2,
+    events: [{ type: "tool_call", data: { toolCallId: "1", toolName: "bash", arguments: '{"command":"ls"}' } }],
+  });
+  const { item, result } = fromRecord(trialRecord(event), DIFF);
+  assert.deepEqual(toTrial(item, result), toTrial(event.item, event.result));
+});
+
+test("rerender adds the judge's verdicts as advisory, leaving the trial's status to its graders", async (t) => {
+  const runDir = mkdtempSync(join(tmpdir(), "html-reporter-"));
+  t.after(() => rmSync(runDir, { recursive: true }));
+  const record = trialRecord(trialEvent());
+  mkdirSync(join(runDir, "diffs"));
+  writeFileSync(join(runDir, "diffs", "0000.diff"), DIFF);
+  writeFileSync(join(runDir, "results.jsonl"), `${JSON.stringify(record)}\n${JSON.stringify({ type: "run-summary", runId: "run-1", evals: [] })}\n`);
+  writeFileSync(join(runDir, "report.json"), JSON.stringify({ runId: "run-1", version: "9.9.9", descriptions: { demo: "A demo eval" } }));
+  const verdict = {
+    name: "restorer-matches-reference", configuredName: "restorer-matches-reference", kind: "llm", passed: false, score: 0.25,
+    evidence: "Misses the stack names",
+    metadata: { scoring: "scale_1_5", rubric_scores: [{ criterion: "Wraps the YAML", score: 2, reasoning: "Adds a construct" }] },
+  };
+  writeFileSync(join(runDir, "judge.jsonl"), `${JSON.stringify({ trajectory: { id: "trajectory-1" }, gradeResult: { details: [verdict] } })}\n`);
+
+  await rerender(runDir);
+
+  const html = readFileSync(join(runDir, "report.html"), "utf8");
+  assert.match(html, /matches-reference <span class="pill zinc"[^>]*>advisory<\/span>/);
+  assert.match(html, /25%<\/span><span class="feedback">Misses the stack names/);
+  assert.match(html, /<b>2\/5<\/b> Wraps the YAML<span class="feedback">Adds a construct/);
+  assert.ok(html.includes("1/1 passed"));
+  assert.ok(html.includes("export class Stack {}"));
+  assert.ok(html.includes("A demo eval"));
+  assert.ok(html.includes("vally 9.9.9 · run run-1"));
 });
 
 test("HtmlReporter flags a run that didn't complete, and skips the report without an output directory", async (t) => {

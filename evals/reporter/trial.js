@@ -46,6 +46,25 @@ function graderName(stimulus, g) {
   return name.startsWith(`${stimulus}-`) ? name.slice(stimulus.length + 1) : name;
 }
 
+const SCALE_MAX = { binary: 1, scale_1_5: 5, scale_1_10: 10 };
+
+// A grader's result. An LLM judge's also has its score, from 0 to 1, and each rubric criterion's score and reasoning.
+// Program graders explain a failure on stderr.
+export function toGrader(stimulus, g) {
+  const grader = { name: graderName(stimulus, g), passed: g.passed, feedback: g.metadata?.stderr?.trim() || g.evidence };
+  if (g.kind !== "llm") return grader;
+  const max = SCALE_MAX[g.metadata?.scoring];
+  return {
+    ...grader,
+    score: g.score,
+    criteria: (g.metadata?.rubric_scores ?? []).map((c) => ({
+      text: c.criterion,
+      score: max ? `${c.score}/${max}` : String(c.score),
+      reasoning: c.reasoning,
+    })),
+  };
+}
+
 export function toTrial(item, result) {
   const t = result.trajectory;
   const metrics = t?.metrics ?? {};
@@ -64,12 +83,7 @@ export function toTrial(item, result) {
     workDir: t?.workDir,
     // The workspace's diff from just before the agent started, as vally writes to workspace.patch
     diff: t?.workspacePatch ?? t?.diff ?? null,
-    // Program graders explain a failure on stderr
-    graders: (result.grade?.details ?? []).map((g) => ({
-      name: graderName(stimulus, g),
-      passed: g.passed,
-      feedback: g.metadata?.stderr?.trim() || g.evidence,
-    })),
+    graders: (result.grade?.details ?? []).map((g) => toGrader(stimulus, g)),
     conversation: conversation(t?.events),
     usage: {
       turns: metrics.turnCount,
@@ -78,6 +92,28 @@ export function toTrial(item, result) {
       outputTokens: tokens.outputTokens,
       // vally reports Copilot's cost in billionths of an AI Credit; a trial without a cost leaves it unavailable
       aiCredits: tokens.cost?.unit === "nano-aiu" ? tokens.cost.amount / 1e9 : undefined,
+    },
+  };
+}
+
+// A trial-result record from results.jsonl as the work item and result vally passes to onTrialResult. The record
+// leaves the workspace's diff in a file, so the caller reads it from the record's trajectory.diffPath.
+export function fromRecord(record, diff) {
+  return {
+    item: {
+      evalName: record.evalName,
+      evalFilePath: record.evalFilePath,
+      stimulus: { name: record.stimulus },
+      model: record.model,
+      trialIndex: Number(/::trial-(\d+)$/.exec(record.itemId ?? "")?.[1] ?? 0),
+    },
+    result: {
+      status: record.status,
+      error: record.error,
+      skipReason: record.skipReason,
+      durationMs: record.durationMs,
+      grade: record.gradeResult,
+      trajectory: record.trajectory && { ...record.trajectory, workspacePatch: diff },
     },
   };
 }

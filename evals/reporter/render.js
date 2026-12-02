@@ -203,6 +203,19 @@ function graderCell(results) {
   return h("td", {}, pill, failing && h("span", { class: "feedback" }, failing.feedback));
 }
 
+// An LLM judge's verdict on each of a task's trials: its score and summary, and each criterion's score and reasoning
+function judgeCell(results) {
+  return h("td", {}, results.map((r) => h("div", { class: "verdict" },
+    statusPill(r.passed, pct(r.score)),
+    h("span", { class: "feedback" }, r.feedback),
+    r.criteria.length > 0 && h("details", { class: "criteria" }, h("summary", {}, "Criteria"),
+      h("ul", {}, r.criteria.map((c) => h("li", {}, h("b", {}, c.score), " ", c.text, h("span", { class: "feedback" }, c.reasoning))))))));
+}
+
+// A grader's name, flagged when its verdict doesn't count towards the trial's status
+const graderLabel = (name, results) => h("td", {}, name,
+  results.some((r) => r.advisory) && [" ", h("span", { class: "pill zinc", title: "Doesn't count towards the trial's status" }, "advisory")]);
+
 function traceColumn(task, t) {
   const items = [...t.conversation, ...(t.error ? [{ kind: "assistant", text: `Error: ${t.error}` }] : [])];
   const calls = items.filter((e) => e.kind === "tool").length;
@@ -219,8 +232,10 @@ function taskSection(task) {
       h("span", { class: `rates ${rate === 1 ? "green" : rate === 0 ? "red" : ""}` }, pct(rate))),
     names.length > 0 && h("div", { class: "table-wrap" }, h("table", {},
       h("thead", {}, h("tr", {}, h("th", {}, "Grader"), h("th", { style: "width:40%" }, "Result"))),
-      h("tbody", {}, names.map((name) => h("tr", {}, h("td", {}, name),
-        graderCell(task.trials.flatMap((t) => t.graders.filter((g) => g.name === name)))))))),
+      h("tbody", {}, names.map((name) => {
+        const results = task.trials.flatMap((t) => t.graders.filter((g) => g.name === name));
+        return h("tr", {}, graderLabel(name, results), results.some((r) => r.criteria) ? judgeCell(results) : graderCell(results));
+      })))),
     task.trials.map((t) => h("div", { class: "traj single" }, traceColumn(task, t))));
 }
 

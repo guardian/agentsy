@@ -23,3 +23,9 @@ details:not([open]) > summary svg.icon:first-child { transform: rotate(-90deg); 
 .section-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 @media (min-width: 720px) { .section-tools { position: absolute; top: 39px; right: 0; margin: 0; } }
 details.file:not([open]) > .file-head { border-bottom: 0; }
+
+.verdict + .verdict { margin-top: 12px; }
+.criteria { margin-top: 8px; font-size: 12px; }
+.criteria > summary { cursor: pointer; color: var(--zinc-400); }
+.criteria ul { margin: 8px 0 0; padding-left: 18px; }
+.criteria li + li { margin-top: 8px; }
