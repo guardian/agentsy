@@ -1,4 +1,5 @@
-/* Styles shared by each eval's vally and waza results pages */
+/* Styles shared by each eval's waza-results.html and the static report.html the HTML reporter writes for each
+   vally run, which inlines this file */
 /* Tailwind palette */
 :root {
   --zinc-100: oklch(0.967 0.001 286.375);
@@ -26,8 +27,6 @@ header { border-bottom: 1px solid var(--zinc-800); padding: 16px 24px; display: 
 .brand svg.icon { width: 20px; height: 20px; color: var(--blue); }
 .brand b { font-weight: 600; font-size: 18px; }
 .brand span { color: var(--zinc-400); font-size: 14px; }
-.other { color: var(--zinc-400); font-size: 14px; text-decoration: none; }
-.other:hover, .other:focus-visible { color: var(--zinc-100); }
 .picker { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--zinc-400); }
 select {
   font: 14px var(--sans); color: var(--zinc-100); background: var(--zinc-800);
@@ -69,15 +68,18 @@ h2 .toggle { margin-left: auto; }
 .toggle button { font: 14px var(--sans); color: var(--zinc-400); background: none; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; transition: color .15s; }
 .toggle button:hover { color: var(--zinc-200); }
 .toggle button[aria-pressed="true"] { background: var(--zinc-800); color: var(--zinc-100); }
-.tools-only .chat > :not(.tool-call) { display: none; }
-/* Tool calls view: one numbered row per call, as a scannable list */
+/* Tool calls view: one numbered row per call, as a scannable list. waza-results.html sets a class on <main>, and
+   the static report.html checks a radio input */
 .tool-compact { display: none; }
-.tools-only .chat { padding: 0; gap: 0; counter-reset: call; }
-.tools-only .tool-call { counter-increment: call; position: relative; border: 0; border-radius: 0; border-bottom: 1px solid oklch(0.37 0.013 285.805 / 0.5); padding: 8px 16px 8px 44px; }
-.tools-only .tool-call::before { content: counter(call); position: absolute; left: 12px; top: 9px; width: 20px; text-align: right; font: 12px var(--mono); color: var(--zinc-500); }
-.tools-only .tool-call.hit { box-shadow: inset 2px 0 var(--blue); border-color: oklch(0.37 0.013 285.805 / 0.5); }
-.tools-only .tool-call > .tool-line, .tools-only .tool-body { display: none; }
-.tools-only .tool-compact { display: block; }
+:is(main.tools-only, main:has(#trace-tools:checked)) {
+  .chat > :not(.tool-call) { display: none; }
+  .chat { padding: 0; gap: 0; counter-reset: call; }
+  .tool-call { counter-increment: call; position: relative; border: 0; border-radius: 0; border-bottom: 1px solid oklch(0.37 0.013 285.805 / 0.5); padding: 8px 16px 8px 44px; }
+  .tool-call::before { content: counter(call); position: absolute; left: 12px; top: 9px; width: 20px; text-align: right; font: 12px var(--mono); color: var(--zinc-500); }
+  .tool-call.hit { box-shadow: inset 2px 0 var(--blue); border-color: oklch(0.37 0.013 285.805 / 0.5); }
+  .tool-call > .tool-line, .tool-body { display: none; }
+  .tool-compact { display: block; }
+}
 .tool-compact b { color: var(--zinc-100); font-weight: 600; }
 code.brief { display: block; margin-top: 2px; font: 12px/1.5 var(--mono); color: var(--zinc-300); white-space: pre-wrap; word-break: break-word; max-height: 4.5em; overflow: hidden; }
 
@@ -97,7 +99,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .traj { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin-top: 16px; }
 .traj.single { grid-template-columns: 1fr; }
-main:not(.unified) .unified-view, main.unified .side-by-side { display: none; }
+main:not(.unified, :has(#result-unified:checked)) .unified-view,
+:is(main.unified, main:has(#result-unified:checked)) .side-by-side { display: none; }
 .diff-totals { padding: 0 16px; font-size: 13px; color: var(--zinc-400); }
 .traj-col { border: 1px solid var(--zinc-700); background: var(--zinc-800); border-radius: 8px; overflow: hidden; }
 .traj-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--zinc-700); font-size: 14px; font-weight: 500; }

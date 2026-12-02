@@ -30,7 +30,7 @@ for eval_dir in "${eval_dirs[@]}"; do
   name="$(basename "$eval_dir")"
   echo "Running $name"
   if ! mise exec -- vally eval --eval-spec "$eval_dir/eval.yaml" --output-dir "$eval_dir/results" \
-    --require-pass --verbose "$@"; then
+    --reporter-plugin "$root/evals/reporter/index.js" --require-pass --verbose "$@"; then
     failed+=("$name")
   fi
 done

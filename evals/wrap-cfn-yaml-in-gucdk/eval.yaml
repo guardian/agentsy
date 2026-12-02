@@ -4,14 +4,14 @@ description: >-
   guardian/workflow-frontend? Each stimulus starts from the parent of a commit
   that wrapped a CloudFormation YAML in GuCDK (for workflow-frontend, plus the
   YAML it added), and invokes the skill on that YAML. Each stimulus checks the
-  YAML is unchanged (renaming it is fine), and the results.html next to this
-  file shows the agent's diff next to the real commit's
+  YAML is unchanged (renaming it is fine), and each run's report.html shows
+  the agent's diff next to the real commit's
   (fixtures/<stimulus>/reference.diff) and the full trace.
 version: "1.0"
 type: capability
 
 # Run with evals/evals.sh. Relative paths (skills, files) resolve from this directory. Grader names must be unique
-# across the file and at most 60 characters, so each starts with its stimulus's name, which results.html leaves out.
+# across the file and at most 60 characters, so each starts with its stimulus's name, which report.html leaves out.
 #
 # The graders read the diff of the workspace from just before the agent starts, so it leaves out the skill and
 # the setup. Git's rename detection means a renamed but unchanged YAML has no "--- a/<yaml>" line, and only an

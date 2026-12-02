@@ -29,6 +29,9 @@
   .name { font-weight: 600; }
   .kind { font-weight: 400; color: var(--zinc-400); }
   .meta { font-size: 14px; color: var(--zinc-400); }
+  ul.runs { gap: 4px; margin-top: 8px; font: 14px var(--mono); }
+  .runs a { color: var(--zinc-400); text-decoration: none; }
+  .runs a:hover, .runs a:focus-visible { color: var(--blue); text-decoration: underline; outline: none; }
   .notice { border: 1px solid var(--zinc-700); border-left: 3px solid var(--yellow); background: var(--zinc-800); border-radius: 8px; padding: 12px 16px; font-size: 14px; }
 </style>
 </head>
@@ -60,38 +63,43 @@
     return [...new Set(names)];
   }
 
-  // An eval's results pages, each showing the runs in its format
-  const PAGES = [
-    { page: "results.html", label: "vally", has: (files) => files.includes("results.jsonl") },
-    { page: "waza-results.html", label: "waza", has: (files) => files.some((f) => f.endsWith(".json")) },
-  ];
-
+  // Each eval (a directory with an eval.yaml): its vally runs, newest first, linking the report.html the HTML
+  // reporter wrote for each, and its waza page
   async function evalItems(dir) {
     const name = dir.replace(/\/$/, "");
-    const [files, runDirs] = await Promise.all([listDir(dir), listDir(`${dir}results/`)]);
-    const runs = await Promise.all(runDirs.filter((n) => n.endsWith("/")).sort()
+    const files = await listDir(dir);
+    if (!files.includes("eval.yaml")) return [];
+    const runDirs = await listDir(`${dir}results/`);
+    const runs = await Promise.all(runDirs.filter((n) => n.endsWith("/")).sort().reverse()
       .map(async (run) => [run.replace(/\/$/, ""), await listDir(`${dir}results/${run}`)]));
-    const pages = PAGES.filter((p) => files.includes(p.page));
-    if (!pages.length) {
-      return [h("li", {}, h("div", { class: "eval" }, h("div", { class: "name" }, name), h("div", { class: "meta" }, "No results.html")))];
+    const heading = (kind) => h("div", { class: "name" }, name, h("span", { class: "kind" }, ` · ${kind}`));
+    const items = [];
+
+    const reports = runs.filter(([, f]) => f.includes("report.html")).map(([run]) => run);
+    if (reports.length) {
+      items.push(h("li", {}, h("div", { class: "eval" }, heading("vally"),
+        h("ul", { class: "runs" }, reports.map((run) => h("li", {}, h("a", { href: `${dir}results/${run}/report.html` }, run)))))));
     }
-    return pages.map((p) => {
-      const own = runs.filter(([, f]) => p.has(f)).map(([run]) => run);
-      const meta = h("div", { class: "meta" },
-        own.length ? `${own.length} result${own.length === 1 ? "" : "s"}, latest ${own.at(-1)}` : "No results yet");
-      return h("li", {}, h("a", { class: "eval", href: `${dir}${p.page}` },
-        h("div", { class: "name" }, name, h("span", { class: "kind" }, ` · ${p.label}`)), meta));
-    });
+
+    const waza = runs.filter(([, f]) => f.some((n) => n.endsWith(".json"))).map(([run]) => run);
+    if (files.includes("waza-results.html") && waza.length) {
+      items.push(h("li", {}, h("a", { class: "eval", href: `${dir}waza-results.html` }, heading("waza"),
+        h("div", { class: "meta" }, `${waza.length} result${waza.length === 1 ? "" : "s"}, latest ${waza[0]}`))));
+    }
+
+    return items.length ? items
+      : [h("li", {}, h("div", { class: "eval" }, h("div", { class: "name" }, name), h("div", { class: "meta" }, "No results yet")))];
   }
 
   async function init() {
     // The listing of this page's own directory, which servers replace with index.html if there is one
     const dirs = (await listDir("./")).filter((n) => n.endsWith("/")).sort();
-    if (!dirs.length) {
+    const items = (await Promise.all(dirs.map(evalItems))).flat();
+    if (!items.length) {
       $("#notice").replaceChildren(h("div", { class: "notice" }, "No evals found. Serve them with `evals/serve.sh`."));
       return;
     }
-    $("#evals").replaceChildren(...(await Promise.all(dirs.map(evalItems))).flat());
+    $("#evals").replaceChildren(...items);
   }
 
   init().catch((e) => $("#notice").replaceChildren(h("div", { class: "notice" }, String(e))));

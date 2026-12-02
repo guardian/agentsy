@@ -1,5 +1,10 @@
-// Presentation shared by each eval's results pages: results.html reads vally's results.jsonl, and
-// waza-results.html waza's <model>.json. Each reads its own format and builds the page from these.
+// Presentation for each eval's waza-results.html, which reads waza's <model>.json and builds the page from these.
+// vally runs have a static report.html instead, written by the HTML reporter in reporter/.
+
+import { parseDiff, compareDiffs } from "./diff.js";
+import { ICONS, summarize, pct, num, duration } from "./format.js";
+
+export { credits, duration } from "./format.js";
 
 export const $ = (s) => document.querySelector(s);
 
@@ -18,26 +23,6 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
-// Lucide icons
-const ICONS = {
-  activity: ["M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"],
-  check: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20", "m9 12 2 2 4-4"],
-  x: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20", "m15 9-6 6", "m9 9 6 6"],
-  minus: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20", "M8 12h8"],
-  trendUp: ["M16 7h6v6", "m22 7-8.5 8.5-5-5L2 17"],
-  trendDown: ["M16 17h6v-6", "m22 17-8.5-8.5-5 5L2 7"],
-  zap: ["M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"],
-  circle: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20"],
-  arrowRight: ["M5 12h14", "m12 5 7 7-7 7"],
-  terminal: ["m4 17 6-6-6-6", "M12 19h8"],
-  file: ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4", "M10 9H8", "M16 13H8", "M16 17H8"],
-  search: ["M11 3a8 8 0 1 0 0 16 8 8 0 1 0 0-16", "m21 21-4.3-4.3"],
-  pencil: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
-  book: ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
-  wrench: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
-  lightbulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
-  chevronDown: ["m6 9 6 6 6-6"],
-};
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -50,14 +35,6 @@ export function icon(name) {
   return svg;
 }
 
-export const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
-export const num = (n) => (n == null ? "—" : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${Math.round(n)}`);
-export const credits = (n) => (n == null ? "—" : n.toFixed(2));
-export const duration = (ms) => {
-  if (ms == null) return "—";
-  const s = Math.round(ms / 1000);
-  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
-};
 export const ago = (ts) => {
   const mins = Math.round((Date.now() - new Date(ts)) / 60000);
   if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
@@ -98,12 +75,6 @@ function md(text) {
     ? h("pre", {}, part.replace(/\n$/, ""))
     : part.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).map((s, j) => (j % 2 === 0 ? s
       : s.startsWith("`") ? h("code", {}, s.slice(1, -1)) : h("b", {}, s.slice(2, -2))))));
-}
-
-function summarize(args = {}) {
-  for (const k of ["command", "skill", "path", "pattern", "query", "description"]) if (args[k]) return args[k];
-  return Object.entries(args).filter(([, v]) => v !== "" && v != null)
-    .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(" ");
 }
 
 function diff(oldStr = "", newStr = "") {
@@ -158,35 +129,6 @@ function chatItem(e, patterns, ws) {
   }
 }
 
-function parseDiff(text) {
-  return text.split(/^(?=diff --git )/m).filter(Boolean).map((chunk) => {
-    const lines = chunk.replace(/\n$/, "").split("\n");
-    const path = lines[0].match(/^diff --git a\/.* b\/(.*)$/)?.[1] ?? lines[0];
-    const status = lines.find((l) => /^(new|deleted) file mode/.test(l))?.split(" ")[0]
-      ?? lines.find((l) => l.startsWith("rename from "))?.replace("rename from ", "renamed from ");
-    const rows = [];
-    // Each hunk replaces base lines [start, start + len) with its lines; base holds the base lines the diff shows
-    const hunks = [], base = new Map();
-    let o = 0, n = 0, ins = 0, del = 0;
-    for (const l of lines) {
-      const m = l.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,\d+)? @@/);
-      if (m) {
-        o = +m[1]; n = +m[3];
-        const len = +(m[2] ?? 1);
-        // A hunk with no base lines inserts after line o
-        hunks.push({ start: len ? o : o + 1, len, lines: [] });
-        rows.push({ type: "hunk", text: l });
-      }
-      else if (!rows.length) continue;
-      else if (l.startsWith("+")) { ins++; hunks.at(-1).lines.push(l.slice(1)); rows.push({ type: "ins", n: n++, text: l }); }
-      else if (l.startsWith("-")) { del++; base.set(o, l.slice(1)); rows.push({ type: "del", o: o++, text: l }); }
-      else if (l.startsWith("\\")) rows.push({ type: "note", text: l });
-      else { base.set(o, l.slice(1)); hunks.at(-1).lines.push(l.slice(1)); rows.push({ type: "ctx", o: o++, n: n++, text: l }); }
-    }
-    return { path, status, rows, ins, del, hunks, base };
-  });
-}
-
 const diffStat = (ins, del) => [h("span", { class: "green" }, `+${ins}`), " ", h("span", { class: "red" }, `−${del}`)];
 
 function diffPanel(f) {
@@ -218,94 +160,9 @@ function filesBlock(files) {
 
 const diffBlock = (text) => (text == null ? h("p", { class: "empty" }, NO_DIFF) : filesBlock(parseDiff(text)));
 
-// Line diff of a against b as [type, text, index in a, index in b], from their longest common subsequence.
-// Ignores whitespace like git diff -w, and leaves blank lines out.
-function lineDiff(a, b) {
-  const keep = (lines) => lines.map((l, i) => [l.replace(/\s+/g, ""), i]).filter(([k]) => k);
-  const [ka, kb] = [keep(a), keep(b)];
-  let p = 0, q = 0;
-  while (p < ka.length && p < kb.length && ka[p][0] === kb[p][0]) p++;
-  while (q < ka.length - p && q < kb.length - p && ka[ka.length - 1 - q][0] === kb[kb.length - 1 - q][0]) q++;
-  const x = ka.slice(p, ka.length - q), y = kb.slice(p, kb.length - q);
-  const w = y.length + 1;
-  const lcs = new Int32Array((x.length + 1) * w);
-  for (let i = x.length - 1; i >= 0; i--) {
-    for (let j = y.length - 1; j >= 0; j--) {
-      lcs[i * w + j] = x[i][0] === y[j][0] ? lcs[(i + 1) * w + j + 1] + 1 : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
-    }
-  }
-  // Unchanged lines show Output's text
-  const ctx = ([, i], [, j]) => ["ctx", b[j], i, j];
-  const ops = ka.slice(0, p).map((e, k) => ctx(e, kb[k]));
-  let i = 0, j = 0;
-  while (i < x.length || j < y.length) {
-    if (i < x.length && j < y.length && x[i][0] === y[j][0]) ops.push(ctx(x[i++], y[j++]));
-    else if (i < x.length && (j === y.length || lcs[(i + 1) * w + j] >= lcs[i * w + j + 1])) { const [, ai] = x[i++]; ops.push(["del", a[ai], ai, null]); }
-    else { const [, bj] = y[j++]; ops.push(["ins", b[bj], null, bj]); }
-  }
-  return ops.concat(ka.slice(ka.length - q).map((e, k) => ctx(e, kb[kb.length - q + k])));
-}
-
-// Diff of a file's version in Reference (a) against Output (b), from their diffs. Both start from the
-// same commit, so only the base lines either diff touches can differ; the rest are the same and unknown.
-function compareFiles(a, b) {
-  const base = new Map([...(a?.base ?? []), ...(b?.base ?? [])]);
-  const ranges = [a, b].flatMap((f) => f?.hunks ?? []).map((x) => [x.start, x.start + x.len]).sort((x, y) => x[0] - y[0]);
-  const merged = [];
-  for (const [s, e] of ranges) {
-    const last = merged.at(-1);
-    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
-    else merged.push([s, e]);
-  }
-  // A side's lines for base lines [s, e), and how many lines its hunks there add
-  const side = (f, s, e) => {
-    const out = [];
-    let pos = s, grew = 0;
-    for (const x of (f?.hunks ?? []).filter((x) => x.start >= s && x.start + x.len <= e)) {
-      while (pos < x.start) out.push(base.get(pos++) ?? "");
-      out.push(...x.lines);
-      pos = x.start + x.len;
-      grew += x.lines.length - x.len;
-    }
-    while (pos < e) out.push(base.get(pos++) ?? "");
-    return [out, grew];
-  };
-  const rows = [];
-  let offA = 0, offB = 0, ins = 0, del = 0;
-  for (const [s, e] of merged) {
-    const [x, growA] = side(a, s, e), [y, growB] = side(b, s, e);
-    const o = s + offA, n = s + offB;
-    const ops = lineDiff(x, y).map(([type, text, i, j]) => ({
-      type, text: `${{ ctx: " ", del: "-", ins: "+" }[type]}${text}`,
-      o: i == null ? null : o + i, n: j == null ? null : n + j,
-    }));
-    // Changes with 3 lines of context, as in git diff
-    const shown = ops.map((op, i) => ops.slice(Math.max(0, i - 3), i + 4).some((c) => c.type !== "ctx"));
-    ops.forEach((op, i) => {
-      if (!shown[i]) return;
-      if (!shown[i - 1]) {
-        const end = shown.indexOf(false, i), hunk = ops.slice(i, end === -1 ? ops.length : end);
-        const count = (k) => hunk.filter((c) => c[k] != null).length;
-        rows.push({ type: "hunk", text: `@@ -${op.o ?? hunk.find((c) => c.o != null)?.o ?? o},${count("o")} +${op.n ?? hunk.find((c) => c.n != null)?.n ?? n},${count("n")} @@` });
-      }
-      if (op.type === "ins") ins++;
-      if (op.type === "del") del++;
-      rows.push(op);
-    });
-    offA += growA;
-    offB += growB;
-  }
-  const status = !a ? "Output only" : !b ? "Reference only" : null;
-  return { path: (a ?? b).path, status, rows, ins, del };
-}
-
 // Each file either diff changes, as its Reference version diffed against its Output version
-function unifiedBlock(refText, outputText) {
-  if (outputText == null) return h("p", { class: "empty" }, NO_DIFF);
-  const ref = parseDiff(refText), output = parseDiff(outputText);
-  const paths = [...new Set([...ref, ...output].map((f) => f.path))];
-  return filesBlock(paths.map((p) => compareFiles(ref.find((f) => f.path === p), output.find((f) => f.path === p))));
-}
+const unifiedBlock = (refText, outputText) =>
+  (outputText == null ? h("p", { class: "empty" }, NO_DIFF) : filesBlock(compareDiffs(refText, outputText)));
 
 function resultColumn(head, diff) {
   return h("div", { class: "traj-col" }, h("div", { class: "traj-head" }, head), diff);
@@ -337,7 +194,6 @@ export async function listDir(dir) {
     .filter((n) => n && !n.replace(/\/$/, "").includes("/"));
   return [...new Set(names)];
 }
-
 
 // A trace: the conversation of one run of a task, with its head (e.g. the run's status)
 export function traceColumn(head, items, durationMs, workDir, patterns = []) {

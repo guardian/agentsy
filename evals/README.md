@@ -2,7 +2,9 @@
 
 [Vally](https://microsoft.github.io/vally) is a CLI tool for running evals. It sends a set of stimuli (prompts) to independent Copilot agents, scores what they did using graders, and records the outcome in a `results.jsonl` file.
 
-Run an eval with `evals/evals.sh <eval>`, and view the results with `evals/serve.sh`. Each eval's `results.html` shows its vally runs from their `results.jsonl`, and `waza-results.html` the waza runs from before the evals moved to vally. Each page reads its own format and builds the page with the presentation shared in [results-view.js](results-view.js) and [results.css](results.css).
+Run an eval with `evals/evals.sh <eval>`. It loads [reporter/](reporter/index.js), a [vally reporter plugin](https://microsoft.github.io/vally/guides/writing-custom-reporters/), which writes a static, self-contained `report.html` into each run's directory under `results/`, next to `results.jsonl`. It needs no server or JavaScript, so open it straight from disk. The report shows each stimulus's diff next to its `fixtures/<stimulus>/reference.diff`, if it has one, and its graders, trace and usage.
+
+To browse every eval's runs, serve them with `evals/serve.sh`: [evals.html](evals.html) links each vally run's `report.html`, and each eval's `waza-results.html`, which shows the waza runs from before the evals moved to vally. Runs recorded before the reporter existed have no `report.html`. The waza page and the report share [results.css](results.css), [diff.js](diff.js) and [format.js](format.js).
 
 To illustrate the architecture, let's dive into the [wrap-cfn-yaml-in-gucdk](wrap-cfn-yaml-in-gucdk/eval.yaml) eval as an example.
 
