@@ -20,8 +20,8 @@ modules:
   - github-copilot
 
 # Optional: Ports to forward
-# forwardPorts:
-#   - 8080  # same port on host and container
+forwardPorts:
+  - 3100  # Waza eval results viewer
 #   - "8000:9000"  # hostPort:containerPort
 
 # Optional: Mount directories from host to container

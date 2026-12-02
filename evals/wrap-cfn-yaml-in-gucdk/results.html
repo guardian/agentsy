@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>waza — skill diff</title>
+<style>
+  /* Tailwind palette, matching the waza dashboard */
+  :root {
+    --zinc-100: oklch(0.967 0.001 286.375);
+    --zinc-200: oklch(0.92 0.004 286.32);
+    --zinc-300: oklch(0.871 0.006 286.286);
+    --zinc-400: oklch(0.705 0.015 286.067);
+    --zinc-500: oklch(0.552 0.016 285.938);
+    --zinc-700: oklch(0.37 0.013 285.805);
+    --zinc-800: oklch(0.274 0.006 286.033);
+    --zinc-900: oklch(0.21 0.006 285.885);
+    --green: oklch(0.723 0.219 149.579);
+    --red: oklch(0.637 0.237 25.331);
+    --blue: oklch(0.623 0.214 259.815);
+    --blue-400: oklch(0.707 0.165 254.624);
+    --yellow: oklch(0.795 0.184 86.047);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--zinc-900); color: var(--zinc-100); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  svg.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  header { border-bottom: 1px solid var(--zinc-800); padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
+  .brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+  .brand svg.icon { width: 20px; height: 20px; color: var(--blue); }
+  .brand b { font-weight: 600; font-size: 18px; }
+  .brand span { color: var(--zinc-400); font-size: 14px; }
+  .picker { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--zinc-400); }
+  select {
+    font: 14px var(--sans); color: var(--zinc-100); background: var(--zinc-800);
+    border: 1px solid var(--zinc-700); border-radius: 4px; padding: 6px 10px; max-width: 60vw;
+  }
+
+  main { padding: 32px 24px 64px; max-width: 1400px; margin: 0 auto; }
+  .title { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+  .task-tabs { display: flex; gap: 4px; margin: -8px 0 24px; border-bottom: 1px solid var(--zinc-800); overflow-x: auto; }
+  .task-tabs button { font: 14px var(--sans); color: var(--zinc-400); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; cursor: pointer; white-space: nowrap; transition: color .15s; }
+  .task-tabs button:hover { color: var(--zinc-200); }
+  .task-tabs button[aria-pressed="true"] { color: var(--zinc-100); border-bottom-color: var(--blue); }
+  .task-tabs button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 4px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  .muted { color: var(--zinc-400); }
+  .faint { color: var(--zinc-500); }
+  .small { font-size: 14px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pill svg.icon { width: 14px; height: 14px; }
+  .pill.green { color: var(--green); background: oklch(0.723 0.219 149.579 / 0.1); }
+  .pill.red { color: var(--red); background: oklch(0.637 0.237 25.331 / 0.1); }
+  .pill.yellow { color: var(--yellow); background: oklch(0.795 0.184 86.047 / 0.1); }
+  .pill.zinc { color: var(--zinc-400); background: oklch(0.552 0.016 285.938 / 0.15); }
+  .pill.blue { color: var(--blue-400); background: oklch(0.623 0.214 259.815 / 0.12); }
+
+  .green { color: var(--green); }
+  .red { color: var(--red); }
+
+  .notice { margin-top: 16px; border: 1px solid var(--zinc-700); border-left: 3px solid var(--yellow); background: var(--zinc-800); border-radius: 8px; padding: 12px 16px; font-size: 14px; color: var(--zinc-300); }
+
+  h2 { display: flex; align-items: center; gap: 16px; font-size: 18px; font-weight: 600; margin: 40px 0 12px; }
+  .collapse { display: inline-flex; align-items: center; gap: 8px; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .collapse:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
+  .collapse svg.icon { color: var(--zinc-400); transition: transform .15s; }
+  .collapse[aria-expanded="false"] svg.icon { transform: rotate(-90deg); }
+  .toggle { display: flex; gap: 4px; }
+  h2 .toggle { margin-left: auto; }
+  .toggle button { font: 14px var(--sans); color: var(--zinc-400); background: none; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; transition: color .15s; }
+  .toggle button:hover { color: var(--zinc-200); }
+  .toggle button[aria-pressed="true"] { background: var(--zinc-800); color: var(--zinc-100); }
+  .tools-only .chat > :not(.tool-call) { display: none; }
+  /* Tool calls view: one numbered row per call, as a scannable list */
+  .tool-compact { display: none; }
+  .tools-only .chat { padding: 0; gap: 0; counter-reset: call; }
+  .tools-only .tool-call { counter-increment: call; position: relative; border: 0; border-radius: 0; border-bottom: 1px solid oklch(0.37 0.013 285.805 / 0.5); padding: 8px 16px 8px 44px; }
+  .tools-only .tool-call::before { content: counter(call); position: absolute; left: 12px; top: 9px; width: 20px; text-align: right; font: 12px var(--mono); color: var(--zinc-500); }
+  .tools-only .tool-call.hit { box-shadow: inset 2px 0 var(--blue); border-color: oklch(0.37 0.013 285.805 / 0.5); }
+  .tools-only .tool-call > .tool-line, .tools-only .tool-body { display: none; }
+  .tools-only .tool-compact { display: block; }
+  .tool-compact b { color: var(--zinc-100); font-weight: 600; }
+  code.brief { display: block; margin-top: 2px; font: 12px/1.5 var(--mono); color: var(--zinc-300); white-space: pre-wrap; word-break: break-word; max-height: 4.5em; overflow: hidden; }
+
+  .table-wrap { border: 1px solid var(--zinc-700); border-radius: 8px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+  th { padding: 12px 16px; font-size: 12px; font-weight: 500; text-transform: uppercase; color: var(--zinc-400); border-bottom: 1px solid var(--zinc-700); }
+  td { padding: 12px 16px; background: var(--zinc-800); border-bottom: 1px solid oklch(0.37 0.013 285.805 / 0.5); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .feedback { display: block; margin-top: 4px; font-size: 12px; color: var(--zinc-500); }
+  .pattern { display: block; font: 12px var(--mono); color: var(--zinc-500); margin-top: 2px; }
+
+  .task { margin-top: 24px; }
+  .task-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .task-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .task-head .rates { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+
+  .traj { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin-top: 16px; }
+  .traj.single { grid-template-columns: 1fr; }
+  main:not(.unified) .unified-view, main.unified .side-by-side { display: none; }
+  .diff-totals { padding: 0 16px; font-size: 13px; color: var(--zinc-400); }
+  .traj-col { border: 1px solid var(--zinc-700); background: var(--zinc-800); border-radius: 8px; overflow: hidden; }
+  .traj-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--zinc-700); font-size: 14px; font-weight: 500; }
+  .traj-head .faint { margin-left: auto; font-weight: 400; font-size: 12px; }
+  .chat { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg-user { align-self: flex-end; max-width: 85%; background: var(--zinc-700); border-radius: 8px; padding: 8px 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg-text { font-size: 14px; line-height: 1.6; color: var(--zinc-200); white-space: pre-wrap; word-break: break-word; }
+  .msg-text code, .thinking code, .tool-line code { font: 12px var(--mono); color: var(--zinc-100); background: var(--zinc-900); border: 1px solid var(--zinc-700); border-radius: 4px; padding: 0 4px; }
+  .thinking { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-style: italic; color: var(--zinc-400); border-left: 2px solid var(--zinc-700); padding-left: 10px; }
+  .thinking svg.icon { width: 14px; height: 14px; align-self: center; font-style: normal; }
+  .context { font-size: 13px; color: var(--zinc-400); }
+  .context summary { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .tool-call { border: 1px solid var(--zinc-700); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .tool-call.hit { border-color: var(--blue); background: oklch(0.623 0.214 259.815 / 0.08); }
+  .tool-line { display: flex; align-items: center; gap: 8px; color: var(--zinc-300); flex-wrap: wrap; }
+  .tool-line > svg.icon { width: 14px; height: 14px; color: var(--zinc-400); }
+  .tool-line .fail { color: var(--red); margin-left: auto; }
+  .tool-line code { word-break: break-all; }
+  details { margin-top: 4px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--zinc-500); }
+  summary:hover { color: var(--zinc-200); }
+  pre { margin: 6px 0 0; padding: 8px 10px; background: oklch(0.141 0.005 285.823); border: 1px solid var(--zinc-700); border-radius: 4px; font: 12px/1.5 var(--mono); color: var(--zinc-300); white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; font-style: normal; }
+  pre .del { color: var(--red); }
+  pre .ins { color: var(--green); }
+  .files { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+  .file { border: 1px solid var(--zinc-700); border-radius: 6px; overflow: hidden; }
+  .file-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--zinc-900); border-bottom: 1px solid var(--zinc-700); }
+  .file-head .collapse { min-width: 0; text-align: left; }
+  .file-path { font: 12px var(--mono); color: var(--zinc-100); overflow-wrap: anywhere; }
+  .file-stat { margin-left: auto; font: 12px var(--mono); white-space: nowrap; }
+  .file-body { overflow-y: auto; max-height: 640px; background: oklch(0.141 0.005 285.823); color-scheme: dark; }
+  table.diff { font: 12px/1.6 var(--mono); }
+  .diff td { padding: 0 8px; background: none; border: 0; vertical-align: top; color: var(--zinc-300); }
+  .diff td.ln { width: 1%; min-width: 4ch; text-align: right; color: var(--zinc-500); user-select: none; }
+  .diff td.code { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 12px; }
+  .diff tr.ins td { background: oklch(0.723 0.219 149.579 / 0.12); }
+  .diff tr.ins td.ln { background: oklch(0.723 0.219 149.579 / 0.2); }
+  .diff tr.del td { background: oklch(0.637 0.237 25.331 / 0.12); }
+  .diff tr.del td.ln { background: oklch(0.637 0.237 25.331 / 0.2); }
+  .diff tr.hunk td { background: oklch(0.623 0.214 259.815 / 0.1); color: var(--blue-400); padding-top: 4px; padding-bottom: 4px; }
+  .diff tr.note td.code { color: var(--zinc-500); font-style: italic; }
+  .empty { padding: 12px 16px; font-size: 14px; color: var(--zinc-500); }
+  footer { margin-top: 48px; font: 12px var(--mono); color: var(--zinc-500); }
+
+  @media (max-width: 900px) { .traj { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../evals.html"><span id="logo"></span><b>waza</b><span>skill diff</span></a>
+  <label class="picker">Result <select id="file"></select></label>
+</header>
+<main>
+  <div class="title" id="title"></div>
+  <nav class="task-tabs" id="task-tabs" aria-label="Task" hidden></nav>
+  <div id="notice"></div>
+  <div id="results"></div>
+  <div id="tasks"></div>
+  <div id="usage"></div>
+  <footer id="footer"></footer>
+</main>
+<script>
+  const $ = (s) => document.querySelector(s);
+
+  // Children are appended as text nodes, never parsed as HTML
+  function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "style") el.style.cssText = v;
+      else el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid != null && kid !== false && kid !== "") el.append(kid instanceof Node ? kid : String(kid));
+    }
+    return el;
+  }
+
+  // Lucide icons, as used by the waza dashboard
+  const ICONS = {
+    activity: ["M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"],
+    check: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20", "m9 12 2 2 4-4"],
+    x: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20", "m15 9-6 6", "m9 9 6 6"],
+    minus: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20", "M8 12h8"],
+    trendUp: ["M16 7h6v6", "m22 7-8.5 8.5-5-5L2 17"],
+    trendDown: ["M16 17h6v-6", "m22 17-8.5-8.5-5 5L2 7"],
+    zap: ["M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"],
+    circle: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20"],
+    arrowRight: ["M5 12h14", "m12 5 7 7-7 7"],
+    terminal: ["m4 17 6-6-6-6", "M12 19h8"],
+    file: ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4", "M10 9H8", "M16 13H8", "M16 17H8"],
+    search: ["M11 3a8 8 0 1 0 0 16 8 8 0 1 0 0-16", "m21 21-4.3-4.3"],
+    pencil: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
+    book: ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
+    wrench: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
+    lightbulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
+    chevronDown: ["m6 9 6 6 6-6"],
+  };
+  function icon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "icon");
+    for (const d of ICONS[name]) {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d);
+      svg.append(p);
+    }
+    return svg;
+  }
+
+  const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
+  const num = (n) => (n == null ? "—" : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${Math.round(n)}`);
+  const credits = (n) => (n == null ? "—" : n.toFixed(2));
+  const duration = (ms) => {
+    if (ms == null) return "—";
+    const s = Math.round(ms / 1000);
+    return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+  };
+  const ago = (ts) => {
+    const mins = Math.round((Date.now() - new Date(ts)) / 60000);
+    if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+    const days = Math.round(hrs / 24);
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  };
+
+  function statusPill(passed, label) {
+    return passed
+      ? h("span", { class: "pill green" }, icon("check"), label ?? "pass")
+      : h("span", { class: "pill red" }, icon("x"), label ?? "fail");
+  }
+
+  // Kept across re-renders, so switching results doesn't reopen sections
+  const collapsed = new Set();
+
+  function section(title, extras, ...body) {
+    const content = h("div", {}, body);
+    const btn = h("button", { type: "button", class: "collapse", "aria-expanded": String(!collapsed.has(title)) }, icon("chevronDown"), title);
+    content.hidden = collapsed.has(title);
+    btn.addEventListener("click", () => {
+      const open = content.hidden;
+      content.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      if (open) collapsed.delete(title); else collapsed.add(title);
+    });
+    return [h("h2", {}, btn, extras), content];
+  }
+
+  function renderTitle(d, file) {
+    const s = d.summary ?? {};
+    $("#title").replaceChildren(
+      h("h1", {}, d.skill ?? d.eval_name), statusPill(s.success_rate === 1, `${s.succeeded ?? 0}/${s.total_tests ?? 0} passed`),
+      h("span", { class: "muted" }, d.config?.model_id ?? ""),
+      d.timestamp && h("span", { class: "faint", title: new Date(d.timestamp).toLocaleString() }, ago(d.timestamp)));
+    $("#footer").replaceChildren(file);
+  }
+
+  function toolCalls(outcome) {
+    return (outcome?.tasks ?? []).flatMap((t) => t.runs ?? [])
+      .reduce((n, r) => n + (r.session_digest?.tool_call_count ?? 0), 0);
+  }
+
+  function renderUsage(d) {
+    const metrics = [
+      ["Duration", (o) => o.summary?.duration_ms, duration],
+      ["Turns", (o) => o.summary?.usage?.turns],
+      ["Tool calls", toolCalls],
+      ["Input tokens", (o) => o.summary?.usage?.input_tokens],
+      ["Output tokens", (o) => o.summary?.usage?.output_tokens],
+      ["AI Credits", (o) => o.summary?.usage?.ai_credits, credits],
+    ];
+    const rows = metrics.map(([label, get, fmt = num]) => {
+      const v = get(d);
+      return h("tr", {}, h("td", {}, label), h("td", { class: "num" }, v == null ? "—" : fmt(v)));
+    });
+    $("#usage").replaceChildren(...section("Usage", null,
+      h("div", { class: "table-wrap" }, h("table", {},
+        h("thead", {}, h("tr", {}, h("th", {}, "Metric"), h("th", { class: "num" }, "Value"))),
+        h("tbody", {}, rows)))));
+  }
+
+  // tool_constraint graders record their expectations as "<tool regex> (command_pattern: <regex>)"
+  function graderPatterns(...tasks) {
+    const patterns = new Map();
+    for (const run of tasks.flatMap((t) => t?.runs ?? [])) {
+      for (const [name, v] of Object.entries(run.validations ?? {})) {
+        if (v.type !== "tool_constraint" || patterns.has(name)) continue;
+        patterns.set(name, (v.details?.expect_tools ?? []).flatMap((s) => {
+          const m = /^(.*?) \(command_pattern: (.*)\)$/.exec(s);
+          try {
+            return [{ name, tool: new RegExp(m ? m[1] : s), cmd: m ? new RegExp(m[2]) : null }];
+          } catch {
+            return []; // unparseable pattern: skip highlighting
+          }
+        }));
+      }
+    }
+    return [...patterns.values()].flat();
+  }
+
+  function graderCell(task, name) {
+    const results = (task?.runs ?? []).map((r) => r.validations?.[name]).filter(Boolean);
+    if (!results.length) return h("td", { class: "faint" }, "—");
+    const passed = results.filter((v) => v.passed).length;
+    const label = results.length === 1 ? null : `${passed}/${results.length}`;
+    const pill = passed === results.length ? statusPill(true, label)
+      : passed === 0 ? statusPill(false, label)
+      : h("span", { class: "pill yellow" }, label);
+    const failing = results.find((v) => !v.passed);
+    return h("td", {}, pill, failing && h("span", { class: "feedback" }, failing.feedback));
+  }
+
+  const parse = (v) => {
+    if (typeof v !== "string") return v ?? {};
+    try { return JSON.parse(v); } catch { return { value: v }; }
+  };
+
+  // The agent session in order; falls back to bare tool calls for results without a transcript
+  function conversation(r) {
+    const tr = r.transcript ?? [];
+    if (!tr.length) {
+      return (r.session_digest?.tool_calls ?? []).map((c) =>
+        ({ kind: "tool", name: c.name, args: c.arguments ?? {}, result: c.result, success: c.success }));
+    }
+    const done = new Map(tr.filter((e) => e.type === "tool.execution_complete").map((e) => [e.tool_call_id, e]));
+    return tr.flatMap((e) => {
+      switch (e.type) {
+        case "user.message":
+          return [{ kind: e.content?.startsWith("<skill-context") ? "context" : "user", text: e.content ?? "" }];
+        case "assistant.reasoning":
+          return e.content ? [{ kind: "thinking", text: e.content }] : [];
+        case "assistant.message":
+          return e.content ? [{ kind: "assistant", text: e.content }] : [];
+        case "tool.execution_start": {
+          const end = done.get(e.tool_call_id);
+          return [{ kind: "tool", name: e.tool_name, args: parse(e.arguments), result: parse(end?.tool_result), success: end?.success }];
+        }
+        default:
+          return [];
+      }
+    });
+  }
+
+  // Just enough markdown for agent replies: fenced blocks, inline code, bold
+  function md(text) {
+    return text.split(/```[^\n]*\n([\s\S]*?)```/).map((part, i) => (i % 2
+      ? h("pre", {}, part.replace(/\n$/, ""))
+      : part.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).map((s, j) => (j % 2 === 0 ? s
+        : s.startsWith("`") ? h("code", {}, s.slice(1, -1)) : h("b", {}, s.slice(2, -2))))));
+  }
+
+  function summarize(args = {}) {
+    for (const k of ["command", "skill", "path", "pattern", "query", "description"]) if (args[k]) return args[k];
+    return Object.entries(args).filter(([, v]) => v !== "" && v != null)
+      .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(" ");
+  }
+
+  function diff(oldStr = "", newStr = "") {
+    return h("pre", {},
+      oldStr.split("\n").map((l) => h("span", { class: "del" }, `- ${l}\n`)),
+      newStr.split("\n").map((l) => h("span", { class: "ins" }, `+ ${l}\n`)));
+  }
+
+  function toolItem(c, patterns, ws) {
+    const a = c.args ?? {};
+    const rel = (p = "") => (ws && p.startsWith(`${ws}/`) ? p.slice(ws.length + 1) : p);
+    const code = (s) => h("code", {}, s);
+    const hits = [...new Set(patterns
+      .filter((p) => p.tool.test(c.name) && (!p.cmd || p.cmd.test(a.command ?? "")))
+      .map((p) => p.name))];
+    let [iconName, title, body] = ["wrench", [`${c.name} `, code(summarize(a))], null];
+    if (c.name === "bash") {
+      [iconName, title, body] = ["terminal", a.description || "Ran terminal command",
+        h("pre", {}, `$ ${(a.command ?? "").replace(/^cd \S+ && /, "")}`)];
+    } else if (c.name === "view") {
+      const range = a.view_range && `, lines ${a.view_range[0]}–${a.view_range[1] === -1 ? "end" : a.view_range[1]}`;
+      [iconName, title] = ["file", ["Read ", code(rel(a.path)), range]];
+    } else if (c.name === "glob") {
+      [iconName, title] = ["search", ["Searched for files matching ", code(a.pattern)]];
+    } else if (c.name === "edit") {
+      [iconName, title, body] = ["pencil", ["Edited ", code(rel(a.path))], diff(a.old_str, a.new_str)];
+    } else if (c.name === "skill") {
+      [iconName, title] = ["book", ["Loaded skill ", code(a.skill)]];
+    }
+    const out = c.result?.detailedContent || c.result?.content || "";
+    const chips = hits.map((n) => h("span", { class: "pill blue" }, n));
+    const fail = c.success === false && h("span", { class: "fail", title: "tool call failed" }, icon("x"));
+    const brief = a.command ? a.command.replace(/^cd \S+ && /, "") : rel(summarize(a));
+    return h("div", { class: `tool-call${hits.length ? " hit" : ""}` },
+      h("div", { class: "tool-line" }, icon(iconName), h("span", {}, title), chips, fail),
+      h("div", { class: "tool-compact" },
+        h("div", { class: "tool-line" }, h("b", {}, c.name), chips.map((n) => n.cloneNode(true)), fail && fail.cloneNode(true)),
+        h("code", { class: "brief" }, brief)),
+      body && h("div", { class: "tool-body" }, body),
+      out && h("details", {}, h("summary", {}, "Output"), h("pre", {}, out.length > 6000 ? `${out.slice(0, 6000)}\n…` : out)));
+  }
+
+  function chatItem(e, patterns, ws) {
+    switch (e.kind) {
+      case "user": return h("div", { class: "msg-user" }, e.text);
+      case "thinking": return h("div", { class: "thinking" }, icon("lightbulb"), h("span", {}, md(e.text)));
+      case "assistant": return h("div", { class: "msg-text" }, md(e.text));
+      case "context": return h("details", { class: "context" },
+        h("summary", {}, icon("book"), `Skill context: ${/name="([^"]+)"/.exec(e.text)?.[1] ?? "skill"}`),
+        h("pre", {}, e.text));
+      default: return toolItem(e, patterns, ws);
+    }
+  }
+
+  function transcriptColumn(head, r, patterns) {
+    const events = conversation(r);
+    const calls = events.filter((e) => e.kind === "tool").length;
+    return h("div", { class: "traj-col" },
+      h("div", { class: "traj-head" }, head, h("span", { class: "faint" }, `${calls} tool calls · ${duration(r.duration_ms)}`)),
+      events.length
+        ? h("div", { class: "chat" }, events.map((e) => chatItem(e, patterns, r.workspace_dir)))
+        : h("p", { class: "empty" }, "No activity recorded."));
+  }
+
+  function renderTask(t) {
+    const rate = t.stats?.pass_rate;
+    const names = [...new Set((t.runs ?? []).flatMap((r) => Object.keys(r.validations ?? {})))];
+    const patterns = graderPatterns(t);
+    const describe = (n) => patterns.filter((x) => x.name === n)
+      .map((p) => h("span", { class: "pattern" }, `${p.tool.source}${p.cmd ? `  ${p.cmd.source}` : ""}`));
+    return h("section", { class: "task" },
+      h("div", { class: "task-head" },
+        h("h3", {}, t.display_name ?? t.test_id),
+        h("span", { class: "faint small" }, t.test_id),
+        h("span", { class: `rates ${rate === 1 ? "green" : rate === 0 ? "red" : ""}` }, pct(rate))),
+      names.length > 0 && h("div", { class: "table-wrap" }, h("table", {},
+        h("thead", {}, h("tr", {}, h("th", {}, "Grader"), h("th", { style: "width:40%" }, "Result"))),
+        h("tbody", {}, names.map((n) => h("tr", {}, h("td", {}, n, describe(n)), graderCell(t, n)))))),
+      (t.runs ?? []).map((r) => h("div", { class: "traj single" },
+        transcriptColumn(
+          ["Trace", t.runs.length > 1 && h("span", { class: "muted" }, `run ${r.run_number}`), statusPill(r.status === "passed", r.status)],
+          r, patterns))));
+  }
+
+  // The run's output: the stdout of its program grader that diffs the agent's changes from the starting commit,
+  // named after_diff in older results
+  const runDiff = (r) => (r.validations?.generated_diff ?? r.validations?.after_diff)?.details?.stdout;
+
+  function parseDiff(text) {
+    return text.split(/^(?=diff --git )/m).filter(Boolean).map((chunk) => {
+      const lines = chunk.replace(/\n$/, "").split("\n");
+      const path = lines[0].match(/^diff --git a\/.* b\/(.*)$/)?.[1] ?? lines[0];
+      const status = lines.find((l) => /^(new|deleted) file mode/.test(l))?.split(" ")[0]
+        ?? lines.find((l) => l.startsWith("rename from "))?.replace("rename from ", "renamed from ");
+      const rows = [];
+      // Each hunk replaces base lines [start, start + len) with its lines; base holds the base lines the diff shows
+      const hunks = [], base = new Map();
+      let o = 0, n = 0, ins = 0, del = 0;
+      for (const l of lines) {
+        const m = l.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,\d+)? @@/);
+        if (m) {
+          o = +m[1]; n = +m[3];
+          const len = +(m[2] ?? 1);
+          // A hunk with no base lines inserts after line o
+          hunks.push({ start: len ? o : o + 1, len, lines: [] });
+          rows.push({ type: "hunk", text: l });
+        }
+        else if (!rows.length) continue;
+        else if (l.startsWith("+")) { ins++; hunks.at(-1).lines.push(l.slice(1)); rows.push({ type: "ins", n: n++, text: l }); }
+        else if (l.startsWith("-")) { del++; base.set(o, l.slice(1)); rows.push({ type: "del", o: o++, text: l }); }
+        else if (l.startsWith("\\")) rows.push({ type: "note", text: l });
+        else { base.set(o, l.slice(1)); hunks.at(-1).lines.push(l.slice(1)); rows.push({ type: "ctx", o: o++, n: n++, text: l }); }
+      }
+      return { path, status, rows, ins, del, hunks, base };
+    });
+  }
+
+  const diffStat = (ins, del) => [h("span", { class: "green" }, `+${ins}`), " ", h("span", { class: "red" }, `−${del}`)];
+
+  function diffPanel(f) {
+    const body = h("div", { class: "file-body" }, f.rows.length
+      ? h("table", { class: "diff" }, h("tbody", {}, f.rows.map((r) =>
+          h("tr", { class: r.type }, h("td", { class: "ln" }, r.o), h("td", { class: "ln" }, r.n), h("td", { class: "code" }, r.text)))))
+      : h("p", { class: "empty" }, "No textual changes."));
+    const btn = h("button", { type: "button", class: "collapse", "aria-expanded": "true" }, icon("chevronDown"), h("span", { class: "file-path" }, f.path));
+    btn.addEventListener("click", () => {
+      body.hidden = !body.hidden;
+      btn.setAttribute("aria-expanded", String(!body.hidden));
+    });
+    return h("div", { class: "file" },
+      h("div", { class: "file-head" }, btn,
+        f.status && h("span", { class: `pill ${["new", "Output only"].includes(f.status) ? "green" : ["deleted", "Reference only"].includes(f.status) ? "red" : ""}` }, f.status),
+        h("span", { class: "file-stat" }, diffStat(f.ins, f.del))),
+      body);
+  }
+
+  const NO_DIFF = "No diff recorded: the run stopped before its diff graders.";
+
+  // Files' totals and panels
+  function filesBlock(files) {
+    const sum = (k) => files.reduce((a, f) => a + f[k], 0);
+    return h("div", {},
+      h("div", { class: "diff-totals" }, `${files.length} file${files.length === 1 ? "" : "s"} changed `, files.length > 0 && diffStat(sum("ins"), sum("del"))),
+      files.length ? h("div", { class: "files" }, files.map(diffPanel)) : h("p", { class: "empty" }, "No files changed."));
+  }
+
+  const diffBlock = (text) => (text == null ? h("p", { class: "empty" }, NO_DIFF) : filesBlock(parseDiff(text)));
+
+  // Line diff of a against b as [type, text, index in a, index in b], from their longest common subsequence.
+  // Ignores whitespace like git diff -w, and leaves blank lines out.
+  function lineDiff(a, b) {
+    const keep = (lines) => lines.map((l, i) => [l.replace(/\s+/g, ""), i]).filter(([k]) => k);
+    const [ka, kb] = [keep(a), keep(b)];
+    let p = 0, q = 0;
+    while (p < ka.length && p < kb.length && ka[p][0] === kb[p][0]) p++;
+    while (q < ka.length - p && q < kb.length - p && ka[ka.length - 1 - q][0] === kb[kb.length - 1 - q][0]) q++;
+    const x = ka.slice(p, ka.length - q), y = kb.slice(p, kb.length - q);
+    const w = y.length + 1;
+    const lcs = new Int32Array((x.length + 1) * w);
+    for (let i = x.length - 1; i >= 0; i--) {
+      for (let j = y.length - 1; j >= 0; j--) {
+        lcs[i * w + j] = x[i][0] === y[j][0] ? lcs[(i + 1) * w + j + 1] + 1 : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
+      }
+    }
+    // Unchanged lines show Output's text
+    const ctx = ([, i], [, j]) => ["ctx", b[j], i, j];
+    const ops = ka.slice(0, p).map((e, k) => ctx(e, kb[k]));
+    let i = 0, j = 0;
+    while (i < x.length || j < y.length) {
+      if (i < x.length && j < y.length && x[i][0] === y[j][0]) ops.push(ctx(x[i++], y[j++]));
+      else if (i < x.length && (j === y.length || lcs[(i + 1) * w + j] >= lcs[i * w + j + 1])) { const [, ai] = x[i++]; ops.push(["del", a[ai], ai, null]); }
+      else { const [, bj] = y[j++]; ops.push(["ins", b[bj], null, bj]); }
+    }
+    return ops.concat(ka.slice(ka.length - q).map((e, k) => ctx(e, kb[kb.length - q + k])));
+  }
+
+  // Diff of a file's version in Reference (a) against Output (b), from their diffs. Both start from the
+  // same commit, so only the base lines either diff touches can differ; the rest are the same and unknown.
+  function compareFiles(a, b) {
+    const base = new Map([...(a?.base ?? []), ...(b?.base ?? [])]);
+    const ranges = [a, b].flatMap((f) => f?.hunks ?? []).map((x) => [x.start, x.start + x.len]).sort((x, y) => x[0] - y[0]);
+    const merged = [];
+    for (const [s, e] of ranges) {
+      const last = merged.at(-1);
+      if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+      else merged.push([s, e]);
+    }
+    // A side's lines for base lines [s, e), and how many lines its hunks there add
+    const side = (f, s, e) => {
+      const out = [];
+      let pos = s, grew = 0;
+      for (const x of (f?.hunks ?? []).filter((x) => x.start >= s && x.start + x.len <= e)) {
+        while (pos < x.start) out.push(base.get(pos++) ?? "");
+        out.push(...x.lines);
+        pos = x.start + x.len;
+        grew += x.lines.length - x.len;
+      }
+      while (pos < e) out.push(base.get(pos++) ?? "");
+      return [out, grew];
+    };
+    const rows = [];
+    let offA = 0, offB = 0, ins = 0, del = 0;
+    for (const [s, e] of merged) {
+      const [x, growA] = side(a, s, e), [y, growB] = side(b, s, e);
+      const o = s + offA, n = s + offB;
+      const ops = lineDiff(x, y).map(([type, text, i, j]) => ({
+        type, text: `${{ ctx: " ", del: "-", ins: "+" }[type]}${text}`,
+        o: i == null ? null : o + i, n: j == null ? null : n + j,
+      }));
+      // Changes with 3 lines of context, as in git diff
+      const shown = ops.map((op, i) => ops.slice(Math.max(0, i - 3), i + 4).some((c) => c.type !== "ctx"));
+      ops.forEach((op, i) => {
+        if (!shown[i]) return;
+        if (!shown[i - 1]) {
+          const end = shown.indexOf(false, i), hunk = ops.slice(i, end === -1 ? ops.length : end);
+          const count = (k) => hunk.filter((c) => c[k] != null).length;
+          rows.push({ type: "hunk", text: `@@ -${op.o ?? hunk.find((c) => c.o != null)?.o ?? o},${count("o")} +${op.n ?? hunk.find((c) => c.n != null)?.n ?? n},${count("n")} @@` });
+        }
+        if (op.type === "ins") ins++;
+        if (op.type === "del") del++;
+        rows.push(op);
+      });
+      offA += growA;
+      offB += growB;
+    }
+    const status = !a ? "Output only" : !b ? "Reference only" : null;
+    return { path: (a ?? b).path, status, rows, ins, del };
+  }
+
+  // Each file either diff changes, as its Reference version diffed against its Output version
+  function unifiedBlock(refText, outputText) {
+    if (outputText == null) return h("p", { class: "empty" }, NO_DIFF);
+    const ref = parseDiff(refText), output = parseDiff(outputText);
+    const paths = [...new Set([...ref, ...output].map((f) => f.path))];
+    return filesBlock(paths.map((p) => compareFiles(ref.find((f) => f.path === p), output.find((f) => f.path === p))));
+  }
+
+  function resultColumn(head, diff) {
+    return h("div", { class: "traj-col" }, h("div", { class: "traj-head" }, head), diff);
+  }
+
+  // The real commit and the agent's changes, both diffed from the starting commit
+  function renderResults(tasks) {
+    $("#results").replaceChildren(...section("Result", toggle("Result view", "unified", ["Side by side", "Unified"]),
+      tasks.map((t) => {
+        const runs = t.runs ?? [];
+        const reference = references.get(t.test_id);
+        const run = (r) => [runs.length > 1 && h("span", { class: "muted" }, `run ${r.run_number}`), statusPill(r.status === "passed", r.status)];
+        return h("section", { class: "task" },
+          tasks.length > 1 && h("div", { class: "task-head" }, h("h3", {}, t.display_name ?? t.test_id)),
+          runs.map((r) => [
+            h("div", { class: `${reference != null ? "traj" : "traj single"} side-by-side` },
+              reference != null && resultColumn("Reference", diffBlock(reference)),
+              resultColumn(["Output", run(r)], diffBlock(runDiff(r)))),
+            h("div", { class: "traj single unified-view" },
+              resultColumn(["Reference → Output", run(r), h("span", { class: "faint" }, "− Reference only, + Output only")],
+                reference != null ? unifiedBlock(reference, runDiff(r)) : h("p", { class: "empty" }, "No reference to compare with."))),
+          ]));
+      })));
+  }
+
+  // Task id -> fixtures/<id>/reference.diff, the real commit's diff
+  const references = new Map();
+
+  async function loadTasks() {
+    for (const dir of (await listDir("fixtures/")).filter((n) => n.endsWith("/"))) {
+      const res = await fetch(encodeURI(`fixtures/${dir}reference.diff`), { cache: "no-store" });
+      if (res.ok) references.set(dir.slice(0, -1), await res.text());
+    }
+  }
+
+  // Tabs that set a class on <main>, so the chosen tab survives switching results
+  function toggle(label, mainClass, [first, second]) {
+    const buttons = [first, second].map((text, i) =>
+      h("button", { type: "button", "aria-pressed": String($("main").classList.contains(mainClass) === (i === 1)) }, text));
+    buttons.forEach((b, i) => b.addEventListener("click", () => {
+      $("main").classList.toggle(mainClass, i === 1);
+      for (const o of buttons) o.setAttribute("aria-pressed", String(o === b));
+    }));
+    return h("span", { class: "toggle", role: "group", "aria-label": label }, buttons);
+  }
+
+  const viewToggle = () => toggle("Trajectory view", "tools-only", ["Conversation", "Tool calls"]);
+
+  function render(d, file) {
+    shown = { d, file };
+    const tasks = d.tasks ?? [];
+    if (shownTask !== ALL && !tasks.some((t) => t.test_id === shownTask)) shownTask = tasks[0]?.test_id ?? ALL;
+    renderTaskTabs(tasks);
+    if (tasks.length > 1 && shownTask !== ALL) d = scope(d, shownTask);
+    renderTitle(d, file);
+    renderResults(d.tasks ?? []);
+    $("#tasks").replaceChildren(...section("Tasks", viewToggle(), (d.tasks ?? []).map(renderTask)));
+    renderUsage(d);
+  }
+
+  // Test id of the task the page shows, or ALL; kept when switching results
+  const ALL = "all";
+  let shownTask = new URLSearchParams(location.search).get("task");
+  // The loaded result, re-rendered when switching task
+  let shown = null;
+
+  function setQuery(key, value) {
+    const q = new URLSearchParams(location.search);
+    q.set(key, value);
+    history.replaceState(null, "", `?${q}`);
+  }
+
+  function renderTaskTabs(tasks) {
+    const tabs = $("#task-tabs");
+    tabs.hidden = tasks.length < 2;
+    const tab = (id, label, title) => {
+      const b = h("button", { type: "button", title, "aria-pressed": String(id === shownTask) }, label);
+      b.addEventListener("click", () => {
+        shownTask = id;
+        setQuery("task", id);
+        render(shown.d, shown.file);
+      });
+      return b;
+    };
+    tabs.replaceChildren(...tasks.map((t) => tab(t.test_id, t.display_name ?? t.test_id, t.test_id)),
+      tab(ALL, `All tasks (${tasks.length})`));
+  }
+
+  // The result as if its eval had only this task, so the title and usage describe that task alone
+  function scope(o, id) {
+    if (!o) return o;
+    const tasks = (o.tasks ?? []).filter((t) => t.test_id === id);
+    const runs = tasks.flatMap((t) => t.runs ?? []);
+    const sum = (get) => runs.reduce((n, r) => n + (get(r) ?? 0), 0);
+    const succeeded = tasks.filter((t) => t.status === "passed").length;
+    return { ...o, tasks, summary: {
+      total_tests: tasks.length,
+      succeeded,
+      success_rate: tasks.length ? succeeded / tasks.length : 0,
+      aggregate_score: tasks[0]?.stats?.avg_score,
+      duration_ms: sum((r) => r.duration_ms),
+      usage: {
+        ...Object.fromEntries(["turns", "input_tokens", "output_tokens"].map((k) => [k, sum((r) => r.usage?.[k])])),
+        // Runs from waza < 0.38.9 have no ai_credits; leave it unavailable rather than 0
+        ai_credits: runs.some((r) => r.usage?.ai_credits != null) ? sum((r) => r.usage?.ai_credits) : undefined,
+      },
+    } };
+  }
+
+  // Direct children of a directory, read from the http server's HTML directory listing
+  async function listDir(dir) {
+    const res = await fetch(encodeURI(dir), { cache: "no-store" });
+    if (!res.ok) return [];
+    const base = new URL(encodeURI(dir), location.href);
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    const names = [...doc.querySelectorAll("a[href]")]
+      .map((a) => new URL(a.getAttribute("href"), base))
+      .filter((u) => u.origin === base.origin && u.pathname.startsWith(base.pathname))
+      .map((u) => decodeURIComponent(u.pathname.slice(base.pathname.length)))
+      .filter((n) => n && !n.replace(/\/$/, "").includes("/"));
+    return [...new Set(names)];
+  }
+
+  // results/<timestamp>/<model>.json next to this page, newest first
+  async function listResults() {
+    const files = [];
+    for (const run of (await listDir("results/")).filter((n) => n.endsWith("/"))) {
+      for (const f of (await listDir(`results/${run}`)).filter((n) => n.endsWith(".json"))) files.push(`results/${run}${f}`);
+    }
+    return files.sort((a, b) => b.split("/").at(-2).localeCompare(a.split("/").at(-2)));
+  }
+
+  async function load(file) {
+    const res = await fetch(encodeURI(file), { cache: "no-store" });
+    if (!res.ok) throw new Error(`${res.status} loading ${file}`);
+    render(await res.json(), file);
+  }
+
+  // Re-reads results/ so runs that finish after the page loaded appear in the picker
+  async function refreshResults() {
+    const select = $("#file");
+    const files = await listResults();
+    if (files.join() === [...select.options].map((o) => o.value).join()) return;
+    const current = select.value;
+    select.replaceChildren(...files.map((f) => h("option", { value: f }, f)));
+    if (current) {
+      select.value = current;
+    } else if (files.length) {
+      const wanted = new URLSearchParams(location.search).get("file");
+      if (files.includes(wanted)) select.value = wanted;
+      await load(select.value);
+    }
+  }
+
+  async function init() {
+    $("#logo").replaceChildren(icon("activity"));
+    await loadTasks();
+    const select = $("#file");
+    select.addEventListener("change", () => {
+      setQuery("file", select.value);
+      load(select.value);
+    });
+    await refreshResults();
+    if (!select.options.length) {
+      $("#notice").replaceChildren(h("div", { class: "notice" },
+        "No results found. Run `evals/evals.sh wrap-cfn-yaml-in-gucdk`, and serve them with `evals/serve.sh`."));
+    }
+    setInterval(() => refreshResults().catch(() => {}), 3000);
+  }
+
+  init().catch((e) => $("#notice").replaceChildren(h("div", { class: "notice" }, String(e))));
+</script>
+</body>
+</html>

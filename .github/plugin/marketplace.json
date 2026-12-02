@@ -21,6 +21,12 @@
       "source": "./plugins/editorial-tools-modernisation.feature-files"
     },
     {
+      "name": "devx-ai-and-automation.cdk-migration",
+      "description": "Migrate CloudFormation YAML templates to GuCDK.",
+      "version": "1.0.0",
+      "source": "./plugins/devx-ai-and-automation.cdk-migration"
+    },
+    {
       "name": "devx-ai-and-automation.simplify-goal",
       "description": "Propose a simpler way of achieving our goals.",
       "version": "1.0.0",
