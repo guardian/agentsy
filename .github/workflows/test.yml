@@ -21,10 +21,3 @@ jobs:
 
       - name: Run ShellCheck
         run: shellcheck agentsy scripts/openai-copilot scripts/lib/*.sh tests/*.sh
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .tool-versions
-
-      - name: Run eval reporter tests
-        run: node --test evals/

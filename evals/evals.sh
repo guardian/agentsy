@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every eval, or just one, e.g. evals/evals.sh wrap-cfn-yaml-in-gucdk --model claude-opus-5.5
 # Arguments after the optional eval name go to `vally eval`.
-# An eval with a judge.yaml is then judged by `vally grade`, which adds advisory verdicts to the run's report.html.
+# An eval with a judge.yaml is then judged by `vally grade`, writing judge.jsonl next to the run's results.jsonl.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,7 +39,7 @@ for eval_dir in "${eval_dirs[@]}"; do
   echo "Running $name"
   before="$(latest_run "$eval_dir")"
   if ! mise exec -- vally eval --eval-spec "$eval_dir/eval.yaml" --output-dir "$eval_dir/results" \
-    --reporter-plugin "$root/evals/reporter/index.js" --require-pass --verbose "$@"; then
+    --require-pass --verbose "$@"; then
     failed+=("$name")
   fi
 
@@ -50,9 +50,6 @@ for eval_dir in "${eval_dirs[@]}"; do
     if ! mise exec -- vally grade --eval-spec "$eval_dir/judge.yaml" --run-dir "$run_dir" --output jsonl \
       <"$run_dir/results.jsonl" >"$run_dir/judge.jsonl"; then
       failed+=("$name (judge)")
-    fi
-    if ! node "$root/evals/reporter/rerender.js" "$run_dir"; then
-      failed+=("$name (report)")
     fi
   fi
 done

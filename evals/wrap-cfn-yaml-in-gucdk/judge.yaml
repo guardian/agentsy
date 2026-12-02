@@ -1,8 +1,8 @@
 name: wrap-cfn-yaml-in-gucdk
 description: >-
   An LLM judge that compares each trial's diff with the real commit's, fixtures/<stimulus>/reference.diff. vally eval
-  can't give a judge the reference, so evals/evals.sh runs this spec over each finished run with vally grade, and adds
-  its verdicts to the run's report.html. They're advisory: eval.yaml's graders alone decide whether a trial passes.
+  can't give a judge the reference, so evals/evals.sh runs this spec over each finished run with vally grade, writing
+  its verdicts to the run's judge.jsonl. They're advisory: eval.yaml's graders alone decide whether a trial passes.
 version: "1.0"
 type: capability
 
