@@ -28,11 +28,15 @@ Each stimulus defines the agent's environment and a set of graders. Here's what 
 flowchart TB
     subgraph task["<b>Stimulus</b> · flexible-restorer"]
         direction TB
-        inputs["<b>Agent environment</b><br/>prompt: #quot;/wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml#quot;<br/>git clone: guardian/flexible-restorer at adca2a25"]
+        inputs["<b>Agent environment</b><br/>prompt: #quot;/wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml#quot;<br/>shallow git clone: guardian/flexible-restorer at adca2a25"]
+        golden["<b>Golden patch</b><br/>fixtures/flexible-restorer/reference.diff<br/>Shown in report.html and used by the judge"]
         generated_diff["<b>Grader</b> · generated-diff<br/>The agent changed something"]
         yaml_unchanged["<b>Grader</b> · yaml-unchanged<br/>restorer.yaml is unchanged, or only renamed"]
         no_missing["<b>Graders</b> · changed-*<br/>cdk/ project, ci.yml and riff-raff.yaml are changed, one grader each"]
-        inputs ~~~ generated_diff & yaml_unchanged & no_missing
+        live_stacks["<b>Grader</b> · named-live-stacks<br/>The CODE and PROD stacks name their live CloudFormation stacks"]
+        stage_templates["<b>Grader</b> · uploaded-stage-templates<br/>CI uploads the CODE and PROD templates, not all of cdk.out"]
+        inputs ~~~ golden
+        golden ~~~ generated_diff & yaml_unchanged & no_missing & live_stacks & stage_templates
     end
 ```
 
