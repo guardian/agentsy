@@ -3,7 +3,10 @@
 # Usage: evals/evals.sh [eval] [vally eval options], e.g. evals/evals.sh wrap-cfn-yaml-in-gucdk --model claude-opus-5.5
 set -euo pipefail
 
-eval_dirs=("$(dirname "$0")"/*/)
+eval_dirs=()
+for spec in "$(dirname "$0")"/*/eval.yaml; do
+  eval_dirs+=("${spec%eval.yaml}")
+done
 if [[ $# -gt 0 && $1 != -* ]]; then
   eval_dirs=("$(dirname "$0")/$1/")
   shift
