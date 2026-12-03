@@ -1,42 +1,140 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/waza/main/schemas/eval.schema.json
 name: wrap-cfn-yaml-in-gucdk
 description: >-
   What does /wrap-cfn-yaml-in-gucdk change in guardian/flexible-restorer and
-  guardian/workflow-frontend? Each task starts from the parent of a commit
+  guardian/workflow-frontend? Each stimulus starts from the parent of a commit
   that wrapped a CloudFormation YAML in GuCDK (for workflow-frontend, plus the
-  YAML it added), and invokes the skill on that YAML. There is
-  no baseline, so don't pass --baseline to evals/evals.sh. Each task checks the YAML
-  is unchanged (renaming it is fine), and the results.html next to this file shows
-  the agent's diff next to the real commit's (fixtures/<task>/reference.diff)
-  and the full trace.
-skill: wrap-cfn-yaml-in-gucdk
-schemaVersion: "1.2"
+  YAML it added), and invokes the skill on that YAML. Each stimulus checks the
+  YAML is unchanged (renaming it is fine).
 version: "1.0"
+type: capability
 
-# Relative paths (hooks, repos[].source) resolve from the working directory, so run waza from this directory
-config:
-  trials_per_task: 1
-  timeout_seconds: 1800
-  parallel: false
+# Run with evals/evals.sh. Relative paths (skills, files) resolve from this directory. Grader names must be unique
+# across the file and at most 60 characters, so each starts with its stimulus's name.
+#
+# The graders read the diff of the workspace from just before the agent starts, so it leaves out the skill and
+# the setup. Git's rename detection means a renamed but unchanged YAML has no "--- a/<yaml>" line, and only an
+# added or modified file has a "+++ b/<path>" line. Graders that need two added lines use a lookahead for each:
+# named-live-stacks wants each stage's stack in cdk/bin/cdk.ts to name the live CloudFormation stack Riff-Raff
+# deploys to, and uploaded-stage-templates wants CI to upload each stage's template rather than all of cdk.out.
+defaults:
+  runs: 3
+  timeout: 30m
   executor: copilot-sdk
   model: claude-sonnet-5.5
-  # The SDK doesn't expand slash commands, so put the skill in context for /wrap-cfn-yaml-in-gucdk to refer to
-  inject_skill_body: true
+
+agent_environment:
   # Only the skill under test, not every skill in the cdk-migration plugin
-  skill_directories:
+  skills:
     - ../../plugins/devx-ai-and-automation.cdk-migration/skills/wrap-cfn-yaml-in-gucdk
+  # Each stimulus shallow-clones only its starting commit, and the remote goes so the agent can't fetch the real migration
+  commands:
+    - git remote remove origin
+  env:
+    # The clones have no git remote, so GuCDK takes the gu:repo tag from this CDK context
+    CDK_CONTEXT_JSON: '{"repository_url":"https://github.com/guardian/repository"}'
 
-hooks:
-  before_run:
-    - command: bash hooks/clone-repos.sh
-      error_on_fail: true
+stimuli:
+  - name: flexible-restorer
+    # Starts from the parent of guardian/flexible-restorer@a2c51bc8, which has no cdk/ project yet
+    prompt: /wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml
+    # The real commit's diff. vally eval ignores it, but report.html shows it
+    golden_patch:
+      path: fixtures/flexible-restorer/reference.diff
+    agent_environment:
+      git:
+        type: clone
+        url: https://github.com/guardian/flexible-restorer.git
+        ref: adca2a25887bfd74723458a536958857774d37b7
+        shallow: 1
+    graders:
+      - type: diff-contains
+        name: flexible-restorer-generated-diff
+        config: { pattern: "." }
+      - type: diff-not-contains
+        name: flexible-restorer-yaml-unchanged
+        config: { pattern: '(?m)^--- a/cloudformation/restorer\.yaml$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-ci-yml
+        config: { pattern: '(?m)^\+\+\+ b/\.github/workflows/ci\.yml$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-cdk-bin
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/bin/cdk\.ts$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-cdk-snapshot
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/lib/__snapshots__/restorer2\.test\.ts\.snap$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-cdk-test
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/lib/restorer2\.test\.ts$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-cdk-stack
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/lib/restorer2\.ts$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-cdk-package-lock
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/package-lock\.json$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-cdk-package
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/package\.json$' }
+      - type: diff-contains
+        name: flexible-restorer-changed-riff-raff
+        config: { pattern: '(?m)^\+\+\+ b/riff-raff\.yaml$' }
+      - type: diff-contains
+        name: flexible-restorer-named-live-stacks
+        config: { pattern: '(?s)^(?=.*\n\+\s*cloudFormationStackName:\s*["'']Flexible-Restorer-CODE["''])(?=.*\n\+\s*cloudFormationStackName:\s*["'']Flexible-Restorer-PROD["''])' }
+      - type: diff-contains
+        name: flexible-restorer-uploaded-stage-templates
+        config: { pattern: '(?s)^(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-CODE\.template\.json\n)(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-PROD\.template\.json\n)' }
 
-metrics:
-  - name: task_completion
-    weight: 1.0
-    threshold: 1.0
-
-# Each task has a generated_diff grader, which records the agent's diff for results.html and fails if it's empty
-
-tasks:
-  - "tasks/*.yaml"
+  - name: workflow-frontend
+    # Starts from the parent of guardian/workflow-frontend@af0f8551 plus the YAML it added, so there's no cdk/ project yet
+    prompt: /wrap-cfn-yaml-in-gucdk cloudformation/workflow-frontend.cfn.yaml
+    golden_patch:
+      path: fixtures/workflow-frontend/reference.diff
+    agent_environment:
+      git:
+        type: clone
+        url: https://github.com/guardian/workflow-frontend.git
+        ref: c66728e0e5c3c6bbd2a57735170194f2e0b52d01
+        shallow: 1
+      files:
+        - src: fixtures/workflow-frontend/workflow-frontend.cfn.yaml
+          dest: cloudformation/workflow-frontend.cfn.yaml
+      # Commits the YAML, so the agent sees it as part of the repo rather than a new file
+      commands:
+        - git add cloudformation/workflow-frontend.cfn.yaml && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Add the CloudFormation template'
+    graders:
+      - type: diff-contains
+        name: workflow-frontend-generated-diff
+        config: { pattern: "." }
+      - type: diff-not-contains
+        name: workflow-frontend-yaml-unchanged
+        config: { pattern: '(?m)^--- a/cloudformation/workflow-frontend\.cfn\.yaml$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-ci-yml
+        config: { pattern: '(?m)^\+\+\+ b/\.github/workflows/ci\.yml$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-cdk-bin
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/bin/cdk\.ts$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-cdk-snapshot
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/lib/__snapshots__/workflow-frontend\.test\.ts\.snap$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-cdk-test
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/lib/workflow-frontend\.test\.ts$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-cdk-stack
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/lib/workflow-frontend\.ts$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-cdk-package-lock
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/package-lock\.json$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-cdk-package
+        config: { pattern: '(?m)^\+\+\+ b/(.*/)?cdk/package\.json$' }
+      - type: diff-contains
+        name: workflow-frontend-changed-riff-raff
+        config: { pattern: '(?m)^\+\+\+ b/conf/riff-raff\.yaml$' }
+      - type: diff-contains
+        name: workflow-frontend-named-live-stacks
+        config: { pattern: '(?s)^(?=.*\n\+\s*cloudFormationStackName:\s*["'']Workflow-Frontend-CODE["''])(?=.*\n\+\s*cloudFormationStackName:\s*["'']Workflow-Frontend-PROD["''])' }
+      - type: diff-contains
+        name: workflow-frontend-uploaded-stage-templates
+        config: { pattern: '(?s)^(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-CODE\.template\.json\n)(?=.*\n\+\s*- cdk/cdk\.out/[^/\s]+-PROD\.template\.json\n)' }

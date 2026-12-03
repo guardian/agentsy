@@ -1,56 +1,31 @@
 #!/usr/bin/env bash
-# Runs every eval, or just one, e.g. evals/evals.sh wrap-cfn-yaml-in-gucdk --model claude-opus-5.5
-# Arguments after the optional eval name go to `waza run`.
+# Runs every eval with vally, then judges each run whose eval has a judge.yaml.
+# Usage: evals/evals.sh [eval] [vally eval options], e.g. evals/evals.sh wrap-cfn-yaml-in-gucdk --model claude-opus-5.5
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
-
+eval_dirs=()
+for spec in "$(dirname "$0")"/*/eval.yaml; do
+  eval_dirs+=("${spec%eval.yaml}")
+done
 if [[ $# -gt 0 && $1 != -* ]]; then
-  if [[ ! -f "$root/evals/$1/eval.yaml" ]]; then
-    echo "No eval at evals/$1" >&2
-    exit 1
-  fi
-  eval_dirs=("$root/evals/$1")
+  eval_dirs=("$(dirname "$0")/$1/")
   shift
-else
-  eval_dirs=()
-  for eval_yaml in "$root"/evals/*/eval.yaml; do
-    eval_dirs+=("$(dirname "$eval_yaml")")
-  done
 fi
 
-# An empty Copilot home, so personal skills and instructions don't leak into runs, and without
-# the GitHub MCP server, which would let the agent read the real implementation
-export COPILOT_HOME="$root/.copilot-home"
-rm -rf "$COPILOT_HOME"
-mkdir -p "$COPILOT_HOME"
-echo '{"disabledMcpServers":["github-mcp-server"]}' >"$COPILOT_HOME/settings.json"
-COPILOT_GITHUB_TOKEN="$(gh auth token)"
-export COPILOT_GITHUB_TOKEN
+export COPILOT_GITHUB_TOKEN="${COPILOT_GITHUB_TOKEN:-$(gh auth token)}"
 
-failed=()
+status=0
 for eval_dir in "${eval_dirs[@]}"; do
-  name="$(basename "$eval_dir")"
-  echo "Running $name"
-  # A subshell, so one eval's agent.env doesn't leak into the next
-  if ! (
-    # Environment variables the eval's agent needs
-    if [[ -f "$eval_dir/agent.env" ]]; then
-      set -a
-      # shellcheck source=/dev/null
-      source "$eval_dir/agent.env"
-      set +a
-    fi
+  # 1. Run the eval. Each run gets a new directory under results/, named by its start time
+  mise exec -- vally eval --eval-spec "${eval_dir}eval.yaml" --output-dir "${eval_dir}results" \
+    --require-pass --verbose "$@" || status=1
 
-    # The eval's relative paths resolve from the working directory
-    cd "$eval_dir" || exit
-    mise exec -- waza run eval.yaml -v --output-dir results "$@"
-  ); then
-    failed+=("$name")
+  # 2. Judge the newest run against the reference diffs, even if some trials failed
+  if [[ -f "${eval_dir}judge.yaml" ]]; then
+    run_dir="$(ls -d "${eval_dir}"results/*/ | tail -n 1)"
+    mise exec -- vally grade --eval-spec "${eval_dir}judge.yaml" --run-dir "$run_dir" --output jsonl \
+      <"${run_dir}results.jsonl" >"${run_dir}judge.jsonl" || status=1
   fi
 done
 
-if [[ ${#failed[@]} -gt 0 ]]; then
-  echo "Failed: ${failed[*]}" >&2
-  exit 1
-fi
+exit "$status"

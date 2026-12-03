@@ -1,0 +1,48 @@
+name: wrap-cfn-yaml-in-gucdk
+description: >-
+  An LLM judge that compares each trial's diff with the real commit's, fixtures/<stimulus>/reference.diff. vally eval
+  can't give a judge the reference, so evals/evals.sh runs this spec over each finished run with vally grade, writing
+  its verdicts to the run's judge.jsonl. They're advisory: eval.yaml's graders alone decide whether a trial passes.
+version: "1.0"
+type: capability
+
+# The default judge model isn't available to us. A model from another family to the agent's also avoids it favouring
+# its own work.
+defaults:
+  judge_model: gpt-6.1-terra
+
+# The stimuli match eval.yaml's by name. The judge reads its evidence through a few grep and view calls, so it skims
+# the long package-lock.json and snapshot diffs rather than reading them.
+stimuli:
+  - name: flexible-restorer
+    prompt: /wrap-cfn-yaml-in-gucdk cloudformation/restorer.yaml
+    golden_patch:
+      path: fixtures/flexible-restorer/reference.diff
+    rubric: &rubric
+      - The CDK stack only wraps the YAML with CfnInclude, with the same app, stack and stages as the reference, and no other constructs
+      - riff-raff.yaml deploys the synthesised per-stage templates via templateStagePaths, keeping the deployment parameters and dependencies the reference keeps
+      - CI sets up Node from an .nvmrc, runs npm ci, lint, test and synth in cdk/, and uploads the cdk.out templates as the reference does
+      - Tests use Jest with one snapshot test per stage, configured as in the reference
+    graders:
+      - type: prompt
+        name: flexible-restorer-matches-reference
+        config: &judge
+          scoring: scale_1_5
+          threshold: 0.75
+          evidence: [diff, golden_patch]
+          evidence_read_budget: { max_tool_calls: 40, max_total_chars: 400000 }
+          prompt: >-
+            golden-patch.patch is the commit a person made for this task, and agent-diff.patch is the agent's attempt.
+            Compare them file by file. Ignore the contents of package-lock.json and __snapshots__, dependency
+            versions, and formatting or naming that doesn't change behaviour. A difference from the reference is fine
+            where the agent still meets the criterion.
+
+  - name: workflow-frontend
+    prompt: /wrap-cfn-yaml-in-gucdk cloudformation/workflow-frontend.cfn.yaml
+    golden_patch:
+      path: fixtures/workflow-frontend/reference.diff
+    rubric: *rubric
+    graders:
+      - type: prompt
+        name: workflow-frontend-matches-reference
+        config: *judge

@@ -1,0 +1,6 @@
+# vally project configuration. Paths resolve from this directory
+paths:
+  evals: ./
+plugins:
+  reporter:
+    - ./reporters/html-report.mjs

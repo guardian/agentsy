@@ -21,7 +21,7 @@ modules:
 
 # Optional: Ports to forward
 forwardPorts:
-  - 3100  # Waza eval results viewer
+  - 3100  # Eval results viewer
 #   - "8000:9000"  # hostPort:containerPort
 
 # Optional: Mount directories from host to container
