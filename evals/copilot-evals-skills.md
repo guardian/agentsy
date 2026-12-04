@@ -202,7 +202,7 @@ flowchart TD
 ## Notes for this repository
 
 - Copilot Evals saves its own runs under `.copilot/evals/results/`, which is ignored apart from its own `.gitignore`. Runs made with `evals/evals.sh` go to each eval's `results/` folder instead.
-- Copilot Evals only lets an eval set environment variables named `EVAL_*`, `FIXTURE_*` or `TEST_*`. `wrap-cfn-yaml-in-gucdk` sets `CDK_CONTEXT_JSON`, so `/eval run` refuses it. Run it with `evals/evals.sh wrap-cfn-yaml-in-gucdk` instead, or rework the eval.
+- Copilot Evals only lets an eval set environment variables named `EVAL_*`, `FIXTURE_*` or `TEST_*`. Rather than set `CDK_CONTEXT_JSON`, `wrap-cfn-yaml-in-gucdk` points each clone's `origin` at a repo that doesn't exist, from which GuCDK takes the `gu:repo` tag.
 - Both routes use vally with an output directory, so both produce `report.html` from `evals/reporters/html-report.mjs`, including each trial's system prompt.
 
 ## References
