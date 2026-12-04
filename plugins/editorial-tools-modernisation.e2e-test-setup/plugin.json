@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "editorial-tools-modernisation.e2e-test-setup",
   "description": "Set up a self-contained e2e test suite: Testcontainers local stack, WireMock mocks and seeded fixtures, Playwright/BDD tests and a CI workflow. Requires the feature-files plugin.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "Guardian News & Media"
   },
