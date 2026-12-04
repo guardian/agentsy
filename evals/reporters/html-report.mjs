@@ -1,6 +1,6 @@
 // vally reporter plugin that writes report.html into each run's directory, styled like the vally dashboard
-import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 
 export function registerReporters(registry) {
   registry.register(createHtmlReporter());
@@ -31,6 +31,8 @@ function createHtmlReporter() {
         process.stderr.write("html-report: no run directory (pass --output-dir), so no report.html\n");
         return;
       }
+      const systemPrompts = await readSystemPrompts(runDir);
+      for (const trial of trials) trial.systemPrompt = systemPrompts.get(trial.id);
       trials.sort(
         (a, b) =>
           a.evalName.localeCompare(b.evalName) ||
@@ -49,6 +51,7 @@ function summarizeTrial(item, result) {
   const trajectory = result.trajectory;
   const metrics = trajectory?.metrics;
   return {
+    id: item.id,
     evalName: item.evalName,
     stimulus: item.stimulus.name,
     model: trajectory?.metadata.modelDisplayName ?? trajectory?.metadata.model ?? item.model ?? "",
@@ -78,6 +81,77 @@ function outcomeOf(result) {
   if (result.status === "skipped") return "skipped";
   if (result.status === "error") return "error";
   return result.grade?.passed ? "pass" : "fail";
+}
+
+// ---------------------------------------------------------------------------
+// System prompt: vally's trajectory drops it, so read it from each trial's native events.jsonl
+// ---------------------------------------------------------------------------
+
+// Maps each trial's id to { content } or { error }. A retried trial has a session log per attempt, the last of which
+// produced its result
+async function readSystemPrompts(runDir) {
+  const sessions = new Map();
+  let entries;
+  try {
+    entries = await readdir(runDir, { recursive: true });
+  } catch (err) {
+    process.stderr.write(`html-report: couldn't list ${runDir}, so no system prompts: ${err.message}\n`);
+    return new Map();
+  }
+  for (const entry of entries.filter((e) => basename(e) === "metadata.json")) {
+    const file = join(runDir, entry);
+    let metadata;
+    try {
+      metadata = JSON.parse(await readFile(file, "utf8"));
+    } catch (err) {
+      process.stderr.write(`html-report: couldn't read ${file}: ${err.message}\n`);
+      continue;
+    }
+    if (typeof metadata?.trialId !== "string") continue;
+    const attempt = metadata.attemptIndex ?? 0;
+    const latest = sessions.get(metadata.trialId);
+    if (!latest || attempt > latest.attempt) sessions.set(metadata.trialId, { attempt, dir: dirname(file) });
+  }
+
+  const prompts = new Map();
+  await Promise.all(
+    [...sessions].map(async ([trialId, { dir }]) => prompts.set(trialId, await readSystemPrompt(join(dir, "events.jsonl")))),
+  );
+  return prompts;
+}
+
+// The root agent's first system message is the prompt it started with; later ones are rebuilds mid-session
+async function readSystemPrompt(eventsFile) {
+  let text;
+  try {
+    text = await readFile(eventsFile, "utf8");
+  } catch (err) {
+    return { error: err.code === "ENOENT" ? "No events.jsonl was recorded for this trial." : `Couldn't read events.jsonl: ${err.message}` };
+  }
+  for (const line of text.split("\n")) {
+    if (!line.includes('"system.message"')) continue;
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (event.type === "system.message" && event.agentId == null && typeof event.data?.content === "string") {
+      return { content: event.data.content };
+    }
+  }
+  return { error: "events.jsonl has no system message." };
+}
+
+function renderSystemPrompt(systemPrompt) {
+  if (!systemPrompt) return "";
+  const body = systemPrompt.error
+    ? `<div class="chat-error">${esc(systemPrompt.error)}</div>`
+    : `<div class="md system-prompt">${markdown(systemPrompt.content, { xmlTags: true })}</div>`;
+  return `<details class="system">
+    <summary>${chevron}${gearIcon}System prompt${systemPrompt.content ? `<span class="tool-meta">${formatNumber(systemPrompt.content.length)} chars</span>` : ""}</summary>
+    ${body}
+  </details>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -207,7 +281,8 @@ function formatResult(result) {
 // Minimal markdown: escapes everything first, so agent output can't inject HTML
 // ---------------------------------------------------------------------------
 
-function markdown(text) {
+// With xmlTags, a line that is only an XML-style tag, as delimits system prompt sections, becomes its own block
+function markdown(text, { xmlTags = false } = {}) {
   const out = [];
   const lists = [];
   let paragraph = [];
@@ -229,6 +304,12 @@ function markdown(text) {
       const code = [];
       while (++i < lines.length && !lines[i].trim().startsWith(fence[1])) code.push(lines[i]);
       out.push(`<pre class="code"><code>${esc(code.join("\n"))}</code></pre>`);
+      continue;
+    }
+    if (xmlTags && /^\s*<\/?[A-Za-z][\w.-]*(\s[^<>]*)?\/?>\s*$/.test(line)) {
+      flush();
+      closeLists();
+      out.push(`<div class="md-tag">${esc(line.trim())}</div>`);
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -573,7 +654,7 @@ function renderTrial(trial) {
       <span data-label="Tools">${trial.toolCalls}</span>
       <span data-label="Tokens">${formatNumber(trial.tokens)}</span>
     </summary>
-    <div class="chat">${trial.conversation}</div>
+    <div class="chat">${renderSystemPrompt(trial.systemPrompt)}${trial.conversation}</div>
   </details>`;
 }
 
@@ -611,6 +692,7 @@ const crossIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4.5
 const dotIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg>';
 const warnIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 3.5v6M8 12.2v.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const bookIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2.5 3.5h4a1.5 1.5 0 011.5 1.5v8a1 1 0 00-1-1h-4.5zM13.5 3.5h-4A1.5 1.5 0 008 5v8a1 1 0 011-1h4.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const gearIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
 const userIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="5.5" r="2.5" fill="currentColor"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" fill="currentColor"/></svg>';
 const copilotIcon = '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="currentColor"/></svg>';
 
@@ -717,6 +799,12 @@ pre.io-failed { border-color: var(--red); background: var(--red-dim); }
 
 .thinking > summary { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-muted); }
 .thinking > .md { margin: 0.3rem 0 0 1.4rem; padding-left: 0.7rem; border-left: 2px solid var(--border); color: var(--text-muted); font-size: 0.8rem; }
+.system { padding-bottom: 1.2rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--border-subtle); }
+.system > summary { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-muted); }
+.system > summary:hover { color: var(--text); }
+.system > .system-prompt, .system > .chat-error { margin-top: 0.5rem; }
+.system-prompt { max-height: 480px; overflow: auto; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.6rem 0.9rem; font-size: 0.8rem; }
+.md .md-tag { font-family: var(--mono); font-size: 0.72rem; color: var(--text-faint); margin-bottom: 0.3rem; }
 .event-line { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-muted); }
 .chat-error { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); border-radius: var(--radius-sm); padding: 0.4rem 0.8rem; font-size: 0.78rem; white-space: pre-wrap; }
 
