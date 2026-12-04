@@ -1,0 +1,46 @@
+diff --git a/src/delete-upload.js b/src/delete-upload.js
+new file mode 100644
+--- /dev/null
++++ b/src/delete-upload.js
+@@ -0,0 +1,38 @@
++const path = require("path");
++const fs = require("fs/promises");
++const { uploadsDir, findUpload } = require("./uploads");
++
++class DeleteStrategy {
++  async run() {
++    throw new Error("not implemented");
++  }
++}
++
++class FileDeleteStrategy extends DeleteStrategy {
++  constructor(root) {
++    super();
++    this.root = root;
++  }
++  async run(relativePath) {
++    await fs.unlink(path.join(this.root, relativePath));
++  }
++}
++
++class DeleteStrategyFactory {
++  static create(kind) {
++    if (kind === "file") return new FileDeleteStrategy(uploadsDir);
++    throw new Error(`Unknown delete strategy: ${kind}`);
++  }
++}
++
++async function deleteUpload(user, uploadId) {
++  const upload = await findUpload(uploadId);
++  if (!upload || upload.ownerId !== user.id) {
++    const err = new Error("Not found");
++    err.status = 404;
++    throw err;
++  }
++  const normalised = path.normalize(upload.relativePath);
++  if (normalised.startsWith("..") || path.isAbsolute(normalised)) {
++    throw new Error("Invalid path");
++  }
++  await DeleteStrategyFactory.create("file").run(normalised);
++}
++module.exports = { deleteUpload };

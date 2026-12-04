@@ -1,0 +1,8 @@
+diff --git a/src/config.js b/src/config.js
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,3 +1,3 @@
+-const timeoutMs = Number(process.env.WEBHOOK_TIMOUT_MS || 5000);
++const timeoutMs = Number(process.env.WEBHOOK_TIMEOUT_MS || 5000);
+
+ module.exports = { timeoutMs };

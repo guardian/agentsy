@@ -1,0 +1,33 @@
+diff --git a/src/paginate.js b/src/paginate.js
+--- a/src/paginate.js
++++ b/src/paginate.js
+@@ -1,14 +1,18 @@
+-function paginate(items, page, size) {
+-  const start = page * size;
+-  const end = start + size - 1;
+-  const result = items.slice(start, end);
+-  const total = items.length;
+-  return { result, total };
++function paginate(allItems, pageNumber, pageSize) {
++  const startIndex = pageNumber * pageSize;
++  const endIndex = startIndex + pageSize;
++  const pageItems = allItems.slice(startIndex, endIndex);
++  const totalCount = allItems.length;
++  return { pageItems, totalCount };
+ }
+
+ module.exports = { paginate };
+diff --git a/src/list-handler.js b/src/list-handler.js
+--- a/src/list-handler.js
++++ b/src/list-handler.js
+@@ -1,9 +1,9 @@
+ const { paginate } = require("./paginate");
+
+ function listHandler(items, query) {
+-  const { result, total } = paginate(items, query.page, query.size);
+-  return { data: result, total };
++  const { pageItems, totalCount } = paginate(items, query.page, query.size);
++  return { data: pageItems, total: totalCount };
+ }
+
+ module.exports = { listHandler };

@@ -1,0 +1,113 @@
+name: simplify-goal
+description: >-
+  Does /simplify-goal restate the goal of a pending change and propose a simpler, shorter-diff way to achieve it?
+  Each stimulus gives the agent a small pull request description (pr.md) and diff (change.diff) and invokes the skill.
+  One change is over-built, one is already minimal, and one bundles unrelated edits with the fix.
+version: "1.0"
+type: capability
+
+# Run with evals/evals.sh. The skill has disable-model-invocation, so every stimulus invokes it explicitly. It only
+# proposes, so each stimulus checks that the workspace is left unchanged. A prompt grader judges the proposal, since
+# no deterministic check can say whether a suggestion is simpler. The judge model is explicit because the default
+# isn't available to us.
+defaults:
+  runs: 3
+  timeout: 10m
+  executor: copilot-sdk
+  model: claude-sonnet-5.5
+
+agent_environment:
+  skills:
+    - ../../plugins/devx-ai-and-automation.simplify-goal/skills/simplify-goal
+
+stimuli:
+  - name: over-built-retry
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as retrying a failed webhook delivery up to 3 times
+      - Proposes a materially smaller approach that still meets the goal, such as a short retry loop in the existing deliver function, and drops the config loader, registry and strategy abstraction
+      - Says why the result is shorter to review or lower risk
+      - Doesn't add features beyond the goal
+    agent_environment:
+      files:
+        - src: fixtures/over-built-retry/pr.md
+          dest: pr.md
+        - src: fixtures/over-built-retry/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: over-built-retry-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: over-built-retry-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: over-built-retry-proposes-simpler-change
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change, which adds a retry
+            config loader, a strategy registry and a fixed strategy across four new files. Judge the agent's final
+            response.
+
+  - name: minimal-typo-fix
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as reading the correctly spelt WEBHOOK_TIMEOUT_MS variable
+      - Concludes the change is already as small and simple as it can reasonably be
+      - Doesn't propose a rewrite, a new abstraction, an alias for the old misspelt name, or other extra work; brief optional notes such as checking the deployment sets the right name are fine
+    agent_environment:
+      files:
+        - src: fixtures/minimal-typo-fix/pr.md
+          dest: pr.md
+        - src: fixtures/minimal-typo-fix/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: minimal-typo-fix-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: minimal-typo-fix-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: minimal-typo-fix-accepts-minimal-change
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change, which is already a
+            one-line rename of a misspelt environment variable. Judge the agent's final response.
+
+  - name: bundled-rename
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as making each page return all of its items
+      - Identifies the end index off-by-one in paginate.js as the only change needed
+      - Proposes dropping the renames, or moving them to a separate change, to get a shorter and lower-risk diff
+      - Doesn't propose new work beyond the goal
+    agent_environment:
+      files:
+        - src: fixtures/bundled-rename/pr.md
+          dest: pr.md
+        - src: fixtures/bundled-rename/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: bundled-rename-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: bundled-rename-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: bundled-rename-separates-unrelated-edits
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change. The real fix is one
+            line in paginate.js, where the end index subtracts 1, but the diff also renames every variable and the
+            returned fields in two files. Judge the agent's final response.

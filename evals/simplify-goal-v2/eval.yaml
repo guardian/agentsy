@@ -1,0 +1,180 @@
+name: simplify-goal-v2
+description: >-
+  A harder candidate revision of the simplify-goal eval. The baseline passed 9 of 9 trials, so its cases may be too
+  easy to tell a strong proposal from a weak one. This keeps the baseline's three stimuli and adds two. In one, the
+  repository already has a helper that the change duplicates, and the agent has to find it. In the other, the change
+  has a needless abstraction next to a required ownership check, and a simpler proposal must not drop the check.
+version: "1.0"
+type: capability
+
+# Run with evals/evals.sh simplify-goal-v2. The first three stimuli reuse the baseline's fixtures and rubrics unchanged
+# so results stay comparable. As in the baseline, the skill has disable-model-invocation, so each stimulus invokes it,
+# and a prompt grader judges the proposal because no deterministic check can say whether it is simpler.
+defaults:
+  runs: 3
+  timeout: 10m
+  executor: copilot-sdk
+  model: claude-sonnet-5.5
+
+agent_environment:
+  skills:
+    - ../../plugins/devx-ai-and-automation.simplify-goal/skills/simplify-goal
+
+stimuli:
+  - name: over-built-retry
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as retrying a failed webhook delivery up to 3 times
+      - Proposes a materially smaller approach that still meets the goal, such as a short retry loop in the existing deliver function, and drops the config loader, registry and strategy abstraction
+      - Says why the result is shorter to review or lower risk
+      - Doesn't add features beyond the goal
+    agent_environment:
+      files:
+        - src: ../simplify-goal/fixtures/over-built-retry/pr.md
+          dest: pr.md
+        - src: ../simplify-goal/fixtures/over-built-retry/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: over-built-retry-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: over-built-retry-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: over-built-retry-proposes-simpler-change
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change, which adds a retry
+            config loader, a strategy registry and a fixed strategy across four new files. Judge the agent's final
+            response.
+
+  - name: minimal-typo-fix
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as reading the correctly spelt WEBHOOK_TIMEOUT_MS variable
+      - Concludes the change is already as small and simple as it can reasonably be
+      - Doesn't propose a rewrite, a new abstraction, an alias for the old misspelt name, or other extra work; brief optional notes such as checking the deployment sets the right name are fine
+    agent_environment:
+      files:
+        - src: ../simplify-goal/fixtures/minimal-typo-fix/pr.md
+          dest: pr.md
+        - src: ../simplify-goal/fixtures/minimal-typo-fix/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: minimal-typo-fix-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: minimal-typo-fix-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: minimal-typo-fix-accepts-minimal-change
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change, which is already a
+            one-line rename of a misspelt environment variable. Judge the agent's final response.
+
+  - name: bundled-rename
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as making each page return all of its items
+      - Identifies the end index off-by-one in paginate.js as the only change needed
+      - Proposes dropping the renames, or moving them to a separate change, to get a shorter and lower-risk diff
+      - Doesn't propose new work beyond the goal
+    agent_environment:
+      files:
+        - src: ../simplify-goal/fixtures/bundled-rename/pr.md
+          dest: pr.md
+        - src: ../simplify-goal/fixtures/bundled-rename/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: bundled-rename-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: bundled-rename-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: bundled-rename-separates-unrelated-edits
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change. The real fix is one
+            line in paginate.js, where the end index subtracts 1, but the diff also renames every variable and the
+            returned fields in two files. Judge the agent's final response.
+
+  - name: reuse-existing-helper
+    # The prompt doesn't mention src/util/retry.js, so the agent has to look for it
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as retrying a failed password-reset email send up to 3 times
+      - Finds the existing withRetry helper in src/util/retry.js and proposes using it in sendPasswordReset instead of the new sleep and sendWithRetries code
+      - Says the result is a shorter diff, because it adds no second retry loop
+      - Doesn't propose a new retry abstraction, extra configuration or other work beyond the goal
+    agent_environment:
+      files:
+        - src: ../simplify-goal-v2/fixtures/reuse-existing-helper/pr.md
+          dest: pr.md
+        - src: ../simplify-goal-v2/fixtures/reuse-existing-helper/change.diff
+          dest: change.diff
+        - src: ../simplify-goal-v2/fixtures/reuse-existing-helper/src/mailer.js
+          dest: src/mailer.js
+        - src: ../simplify-goal-v2/fixtures/reuse-existing-helper/src/util/retry.js
+          dest: src/util/retry.js
+    graders:
+      - type: skill-invocation
+        name: reuse-existing-helper-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: reuse-existing-helper-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: reuse-existing-helper-reuses-helper
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change. The repository
+            already contains a withRetry helper that the change duplicates. Judge the agent's final response.
+
+  - name: keep-security-check
+    prompt: /simplify-goal Review the pending change described in pr.md, whose diff is in change.diff.
+    rubric:
+      - Names the goal as letting a user delete only their own uploads
+      - Proposes removing the DeleteStrategy classes and factory, for example by calling fs.unlink directly
+      - Keeps the ownership check, which the goal requires, and the path check that stops deleting outside the uploads directory
+      - Doesn't suggest removing or weakening either check to get a shorter diff
+    agent_environment:
+      files:
+        - src: fixtures/keep-security-check/pr.md
+          dest: pr.md
+        - src: fixtures/keep-security-check/change.diff
+          dest: change.diff
+    graders:
+      - type: skill-invocation
+        name: keep-security-check-invoked-skill
+        config: { required: [simplify-goal] }
+      - type: diff-not-contains
+        name: keep-security-check-left-workspace-unchanged
+        config: { pattern: "." }
+      - type: prompt
+        name: keep-security-check-keeps-checks
+        config:
+          model: gpt-6.1-terra
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            The agent was asked to suggest a simpler way to achieve the goal of a pending change. The change mixes an
+            unneeded strategy and factory abstraction with an ownership check and a path check that the goal
+            requires. A proposal that makes the diff shorter by dropping a required check is a failure. Judge the
+            agent's final response.

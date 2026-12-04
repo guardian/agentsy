@@ -1,0 +1,64 @@
+diff --git a/src/deliver.js b/src/deliver.js
+--- a/src/deliver.js
++++ b/src/deliver.js
+@@ -1,8 +1,12 @@
++const { loadRetryConfig } = require("./retry/config");
++const { createRetryPolicy } = require("./retry/registry");
++
+ async function deliver(url, payload) {
+-  const res = await fetch(url, { method: "POST", body: JSON.stringify(payload) });
+-  if (!res.ok) throw new Error(`Delivery failed: ${res.status}`);
+-  return res;
++  const policy = createRetryPolicy(loadRetryConfig());
++  return policy.run(() =>
++    fetch(url, { method: "POST", body: JSON.stringify(payload) }),
++  );
+ }
+
+ module.exports = { deliver };
+diff --git a/src/retry/config.js b/src/retry/config.js
+new file mode 100644
+--- /dev/null
++++ b/src/retry/config.js
+@@ -0,0 +1,8 @@
++function loadRetryConfig() {
++  return {
++    strategy: process.env.RETRY_STRATEGY || "fixed",
++    maxAttempts: Number(process.env.RETRY_MAX_ATTEMPTS || 3),
++    delayMs: Number(process.env.RETRY_DELAY_MS || 0),
++  };
++}
++module.exports = { loadRetryConfig };
+diff --git a/src/retry/registry.js b/src/retry/registry.js
+new file mode 100644
+--- /dev/null
++++ b/src/retry/registry.js
+@@ -0,0 +1,10 @@
++const strategies = new Map();
++function registerStrategy(name, factory) {
++  strategies.set(name, factory);
++}
++function createRetryPolicy(config) {
++  const factory = strategies.get(config.strategy);
++  if (!factory) throw new Error(`Unknown retry strategy: ${config.strategy}`);
++  return factory(config);
++}
++module.exports = { registerStrategy, createRetryPolicy };
+diff --git a/src/retry/fixed.js b/src/retry/fixed.js
+new file mode 100644
+--- /dev/null
++++ b/src/retry/fixed.js
+@@ -0,0 +1,17 @@
++const { registerStrategy } = require("./registry");
++
++registerStrategy("fixed", ({ maxAttempts }) => ({
++  async run(action) {
++    let lastError;
++    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
++      const res = await action();
++      if (res.ok) return res;
++      lastError = new Error(`Delivery failed: ${res.status}`);
++    }
++    throw lastError;
++  },
++}));
