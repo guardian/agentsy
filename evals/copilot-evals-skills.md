@@ -2,7 +2,54 @@
 
 A summary of the six skills in the GitHub Copilot Evals plugin (`eval`, version 0.31.2, preview), when to use each, and a suggested lifecycle for using them together.
 
-Each skill maps to an `/eval` slash command, and Copilot also picks them up from plain requests such as "run the wrap-cfn eval". They all work on vally `.eval.yaml` definitions and the project's `.vally.yaml`.
+Each skill maps to an `/eval` slash command, and Copilot also picks them up from plain requests such as "run the wrap-cfn eval". They all work on vally `.eval.yaml` definitions and the project's `.vally.yaml`. Two further commands, `/eval status` and `/eval cancel`, control work in progress (see [Status and cancel](#status-and-cancel)).
+
+To use vally directly instead, see [vally-lifecycle.md](vally-lifecycle.md).
+
+## Prerequisites
+
+### What to install
+
+| Dependency | Minimum | Notes |
+| --- | --- | --- |
+| A GitHub Copilot subscription | | Runs, grader tests and judges use AI credits |
+| [mise](https://mise.jdx.dev) | | Installs the tools below. Run `mise trust && mise install` in the repository root |
+| `@microsoft/vally-cli` | 0.21.0 | The eval runner, pinned in [mise.toml](../mise.toml) |
+| Node.js for the runner | 24.0.0 (CLI plugin), 22.15.0 (VS Code) | Install with `mise install node@24`. Don't use the repository's Node 26: its binary is too large for the plugin's runner check |
+| Git | 2.28.0 | Isolates each run |
+| GitHub Copilot CLI | 1.0.85 | Only for Copilot CLI sessions |
+
+The runner needs the real install paths, not mise's shims. Print them from the repository root:
+
+```sh
+echo "$(mise where node@24)/bin/node"
+echo "$(mise where npm:@microsoft/vally-cli)/node_modules/@microsoft/vally-cli"
+```
+
+The vally path includes its version, so set the runner up again after bumping vally in `mise.toml`.
+
+### In a Copilot CLI session
+
+1. Install the plugin:
+
+   ```sh
+   copilot plugin marketplace add github/evals
+   copilot plugin install eval@github-copilot-evals
+   ```
+
+2. Start `copilot` in the repository root, and trust the folder when asked.
+3. Turn on experimental mode with `/settings experimental on`. The `/eval` commands and the Canvas need it. Without it you can still ask for the skills in plain language, but not use the commands, the Canvas or the plugin's tools.
+4. Set up the runner: in the Canvas (`/eval canvas`), go to **Settings > Advanced**, or ask Copilot to configure the eval runner with the two paths above. The choice is saved for the machine in `~/.copilot/evals/runtime-settings.json`.
+5. Check it works with `/eval help`.
+
+To update the plugin, run `copilot plugin marketplace update github-copilot-evals` and then `copilot plugin update eval@github-copilot-evals`.
+
+### In a VS Code Copilot Chat session
+
+1. Install the [GitHub Copilot Evals extension](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-evals) (`GitHub.copilot-evals`). It bundles the six skills and adds the Evals sidebar, the Canvas and the native tools. Installing just the plugin, from the `github/evals` marketplace under **Chat: Open Customizations**, gives you the skills only.
+2. Open the repository, trust the workspace and sign in to GitHub Copilot.
+3. Run **GitHub Copilot Evals: Set up test runner** from the Command Palette, and select the two paths above. The older `copilotEvals.nodePath` and `copilotEvals.evaluatorPath` settings are imported once, in a trusted workspace only.
+4. Use the skills from Copilot Chat in agent mode, in plain language, for example "review the wrap-cfn-yaml-in-gucdk eval". The `/eval` slash commands are for Copilot CLI and the GitHub Copilot App. In VS Code, open the Canvas with **GitHub Copilot Evals: Open Canvas**.
 
 ## At a glance
 
@@ -69,6 +116,23 @@ It has two modes:
 - **Skill versions:** compares a committed Git baseline (`HEAD` by default) against your working-tree edits, without stashing or reverting.
 - Skill comparisons need separate approval for each arm. Results don't claim statistical significance.
 
+## Status and cancel
+
+These are session-control commands rather than skills. They apply to work started in the current session, and appear only in hosts that support session run control.
+
+| Command | Purpose | Tool equivalent (CLI and App) | MCP equivalent |
+| --- | --- | --- | --- |
+| `/eval status` | Show the current phase, `runId`, cases completed out of the total, any error, and any form waiting for your input | `eval_status` | `evals_status` |
+| `/eval status details` | As above, plus the full prepared run plan | `eval_status` with `details: true` | |
+| `/eval status --watch` | Follow progress until the run completes, fails or is cancelled, for up to 5 minutes | `eval_status` with `watch: true` | |
+| `/eval cancel` | Stop this session's run, preparation or grader test, and keep any results already saved | `stop_eval` | `evals_cancel` |
+
+**Use status when** a run or comparison is in progress, a watch has timed out, a command says a run is already pending, or saved results couldn't be confirmed. Check it before retrying anything. An idle status doesn't mean an authoring form has been completed.
+
+**Use cancel when** a run is taking too long, was started with the wrong target, or is no longer needed. Cancelling is normal and doesn't count as a failure, but a cancelled run stays incomplete: don't treat its partial results as a pass. Cancel stops runs and their preparation; it doesn't close a Review or authoring picker.
+
+Only one run can be active in a session at a time. Starting another while one is pending gets "A run is already active. Use /eval status or /eval cancel."
+
 ## The Evals Canvas
 
 The Canvas is a side panel for the same workflows: browse project files, draft and edit evals, check and save them, run or stop them, read saved results, compare runs (**Saved runs**, **With and without skill** and **Skill versions** tabs), adjust project and CI settings, and send failing cases to Copilot with **Fix with Copilot**. It's optional. Every skill also works in the conversation.
@@ -126,7 +190,7 @@ flowchart TD
 1. **Set up (once).** Run `/eval setup` to record where evals live and to define suites. Add `/eval setup ci` when you want a smoke suite on pull requests.
 2. **Create.** Write an eval for each skill or agent that matters, using `/eval create`. Keep cases outcome-focused, so different valid approaches still pass.
 3. **Review the definition** before spending credits. A definition review is cheap and catches checks that would wrongly fail valid solutions or wrongly pass bad ones.
-4. **Run a baseline** with `/eval run`, using several trials per case so you can see variance.
+4. **Run a baseline** with `/eval run`, using several trials per case so you can see variance. Follow it with `/eval status --watch`, and use `/eval cancel` if it needs stopping.
 5. **Review the results.** Decide whether failures come from the eval (bad grader, missing fixture, ambiguous prompt) or from the asset under test.
 6. **Improve the right thing.**
    - If the eval is at fault, use `/eval improve` on the eval and keep the original for comparison.
@@ -140,3 +204,33 @@ flowchart TD
 - Copilot Evals saves its own runs under `.copilot/evals/results/`, which is ignored apart from its own `.gitignore`. Runs made with `evals/evals.sh` go to each eval's `results/` folder instead.
 - Copilot Evals only lets an eval set environment variables named `EVAL_*`, `FIXTURE_*` or `TEST_*`. `wrap-cfn-yaml-in-gucdk` sets `CDK_CONTEXT_JSON`, so `/eval run` refuses it. Run it with `evals/evals.sh wrap-cfn-yaml-in-gucdk` instead, or rework the eval.
 - Both routes use vally with an output directory, so both produce `report.html` from `evals/reporters/html-report.mjs`, including each trial's system prompt.
+
+## References
+
+### GitHub Copilot Evals
+
+- [github/evals](https://github.com/github/evals), the plugin's home, and its README sections on:
+  - [what's in the plugin](https://github.com/github/evals#whats-in-the-plugin)
+  - installing it in [Copilot CLI](https://github.com/github/evals#github-copilot-cli), the [VS Code editor](https://github.com/github/evals#vs-code-editor) and [VS Code Agents](https://github.com/github/evals#vs-code-agents)
+  - [creating your first eval](https://github.com/github/evals#create-your-first-eval)
+  - [runner setup](https://github.com/github/evals#runner-setup), with the minimum dependency versions
+  - [runs and costs](https://github.com/github/evals#runs-and-costs)
+  - the optional [MCP server](https://github.com/github/evals#mcp-server-copilot-evals)
+  - [telemetry and privacy](https://github.com/github/evals#telemetry-and-privacy)
+- [Releases](https://github.com/github/evals/releases), including [0.31.2](https://github.com/github/evals/releases/tag/copilot-evals-v0.31.2), the version described here
+- [Support](https://github.com/github/evals/blob/main/SUPPORT.md), for reporting problems
+- [GitHub Copilot Evals in the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-evals)
+
+### Copilot CLI and VS Code
+
+- [About GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli) and [using it](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-copilot-cli)
+- The [Copilot CLI command reference](https://docs.github.com/en/copilot/reference/cli-command-reference)
+- [Finding and installing plugins for Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing)
+- [Agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) in GitHub Copilot, and [in VS Code](https://code.visualstudio.com/docs/copilot/customization/agent-skills)
+- [Agent plugins in VS Code](https://code.visualstudio.com/docs/copilot/customization/agent-plugins)
+- [Workspace Trust](https://code.visualstudio.com/docs/editor/workspace-trust) in VS Code, which the extension checks before reading or writing project files
+
+### vally
+
+- The [vally documentation](https://microsoft.github.io/vally), particularly the [eval spec reference](https://microsoft.github.io/vally/reference/eval-spec/) for the `.eval.yaml` files the skills write, and the [.vally.yaml reference](https://microsoft.github.io/vally/reference/vally-yaml/) for what `/eval setup` configures
+- [vally-lifecycle.md](vally-lifecycle.md), for using vally without the plugin
