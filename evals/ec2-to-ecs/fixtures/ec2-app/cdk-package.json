@@ -1,0 +1,13 @@
+{
+  "name": "cdk",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "jest",
+    "synth": "cdk synth --no-lookups"
+  },
+  "dependencies": {
+    "@guardian/cdk": "66.0.0",
+    "aws-cdk-lib": "2.150.0",
+    "constructs": "10.3.0"
+  }
+}

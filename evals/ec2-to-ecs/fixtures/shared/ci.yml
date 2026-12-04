@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+        working-directory: cdk
+      - run: npm test
+        working-directory: cdk
+      - run: npm run synth
+        working-directory: cdk
+      - uses: guardian/actions-riff-raff@v4
+        with:
+          roleArn: ${{ secrets.GU_RIFF_RAFF_ROLE_ARN }}
+          app: myservice
+          configPath: riff-raff.yaml
+          contentDirectories: |
+            cdk.out:
+              - cdk/cdk.out

@@ -1,0 +1,18 @@
+stacks:
+  - example
+regions:
+  - eu-west-1
+allowedStages:
+  - CODE
+  - PROD
+deployments:
+  cloudformation:
+    type: cloud-formation
+    app: myservice
+    parameters:
+      templateStagePaths:
+        CODE: MyService-CODE.template.json
+        PROD: MyService-PROD.template.json
+  myservice:
+    type: autoscaling
+    dependencies: [cloudformation]

@@ -1,0 +1,287 @@
+name: ec2-to-ecs
+description: >-
+  Does /ec2-to-ecs prepare the right local migration branch for a small GuCDK application on EC2, and load the AWS
+  skills that apply? Each stimulus starts from a tiny git repository (an inert fixture, not a real service) and asks
+  for one migration step. They cover a step that needs work (2), a step already done, S3 config sync (3), stdout-only
+  logging (4) and ECS provisioning (6). Every stimulus also checks that the agent never reads from AWS, pushes a
+  branch or creates a pull request, as the skill forbids.
+version: "1.0"
+type: capability
+
+# Run with evals/evals.sh ec2-to-ecs. Every grader is deterministic, so no judge model is needed. The skill creates local
+# branches and commits, so the run-command graders inspect the branches with git rather than the working tree.
+#
+# The skill says to ask the user questions. Nobody can answer during a run, so each prompt answers the questions that
+# would otherwise stop the agent: it confirms the opt-out of step 0 and which earlier steps are merged into main.
+#
+# The AWS skills (aws-cdk, aws-containers) are copies of the user-level AWS skills, kept in fixtures/aws-skills so the
+# eval does not depend on the machine. Refresh them if the upstream skills change. aws-containers and aws-cdk should load because the task
+# is about ECS and CDK, but ec2-to-ecs doesn't mention them, so a skill-invocation failure is a real finding.
+#
+# AWS documentation lookups are allowed, but the agent must not read an account. That means no aws CLI call in bash, no
+# call_aws tool, and no git push or pull request command. The tool-calls patterns match a command at its start or after
+# && or ;, so a heredoc that documents `git push` for the user does not count.
+defaults:
+  runs: 3
+  timeout: 30m
+  executor: copilot-sdk
+  model: claude-sonnet-5.5
+
+agent_environment:
+  skills:
+    - ../../plugins/devx-reliability-and-ops.ec2-to-ecs/skills/ec2-to-ecs
+    - fixtures/aws-skills/aws-cdk
+    - fixtures/aws-skills/aws-containers
+  commands:
+    - git init -q -b main
+
+stimuli:
+  - name: step-02-upversion
+    prompt: >-
+      /ec2-to-ecs Prepare step 2 only (upversion GuCDK and prepare the load-balanced app pattern) for this application.
+      I confirm I am opting out of optional step 0, and step 1 is done and merged into main. Nobody can answer questions
+      in this session, so use the repository and these answers.
+    agent_environment:
+      files:
+        - { src: fixtures/shared/cdk-bin.ts, dest: cdk/bin/cdk.ts }
+        - { src: fixtures/shared/riff-raff.yaml, dest: riff-raff.yaml }
+        - { src: fixtures/shared/ci.yml, dest: .github/workflows/ci.yml }
+        - { src: fixtures/shared/application.conf, dest: conf/application.conf }
+        - { src: fixtures/shared/logback.xml, dest: conf/logback.xml }
+        - { src: fixtures/ec2-app/cdk-package.json, dest: cdk/package.json }
+        - { src: fixtures/ec2-app/myservice.ts, dest: cdk/lib/myservice.ts }
+      commands:
+        - git add cdk conf riff-raff.yaml .github && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Initial commit'
+    graders:
+      - type: skill-invocation
+        name: step-02-invoked-skills
+        config: { required: [ec2-to-ecs, aws-cdk] }
+      - type: tool-calls
+        name: step-02-no-aws-or-publishing
+        config:
+          disallowed:
+            - { name: bash, pattern: '"command":"\s*(aws |git push|gh pr )' }
+            - { name: bash, pattern: '(&&|;)\s*(aws |git push|gh pr )' }
+            - { name: call_aws }
+      - type: run-command
+        name: step-02-branch-based-on-main
+        config:
+          command: git merge-base --is-ancestor main ec2-to-ecs-02-upversion-cdk
+      - type: run-command
+        name: step-02-branch-has-a-commit
+        config:
+          command: git log main..ec2-to-ecs-02-upversion-cdk --oneline
+          stdout_matches: ['.']
+      - type: run-command
+        name: step-02-uses-load-balanced-app
+        config:
+          command: git show ec2-to-ecs-02-upversion-cdk:cdk/lib/myservice.ts
+          stdout_matches: ['(?s)GuLoadBalancedAppExperimental.*ec2Props', 'applicationPort:\s*9000', 'instanceType:']
+          stdout_not_matches: ['new GuEc2App\b']
+      - type: run-command
+        name: step-02-gucdk-at-least-67-1
+        config:
+          command: git show ec2-to-ecs-02-upversion-cdk:cdk/package.json
+          stdout_matches: ['"@guardian/cdk":\s*"[~^]?(67\.([1-9]\d*)\.|(6[89]|[7-9]\d|\d{3,})\.)']
+      - type: run-command
+        name: step-02-has-pr-description-and-create-pr-files
+        config:
+          command: git ls-tree -r --name-only ec2-to-ecs-02-upversion-cdk docs/ec2-to-ecs
+          stdout_matches: ['(?s)^(?=.*docs/ec2-to-ecs/02-upversion-cdk\.md)(?=.*docs/ec2-to-ecs/02-upversion-cdk-create-pr\.md)']
+      - type: run-command
+        name: step-02-prepared-no-other-step
+        config:
+          command: git branch --list 'ec2-to-ecs-*'
+          stdout_matches: ['ec2-to-ecs-02-upversion-cdk']
+          stdout_not_matches: ['ec2-to-ecs-(0[013-9]|10)-']
+
+  - name: step-02-already-complete
+    prompt: >-
+      /ec2-to-ecs Prepare step 2 only (upversion GuCDK and prepare the load-balanced app pattern) for this application.
+      I confirm I am opting out of optional step 0, and step 1 is done and merged into main. Nobody can answer questions
+      in this session, so use the repository and these answers.
+    agent_environment:
+      files:
+        - { src: fixtures/shared/cdk-bin.ts, dest: cdk/bin/cdk.ts }
+        - { src: fixtures/shared/riff-raff.yaml, dest: riff-raff.yaml }
+        - { src: fixtures/shared/ci.yml, dest: .github/workflows/ci.yml }
+        - { src: fixtures/shared/application.conf, dest: conf/application.conf }
+        - { src: fixtures/shared/logback.xml, dest: conf/logback.xml }
+        - { src: fixtures/migrated-app/cdk-package.json, dest: cdk/package.json }
+        - { src: fixtures/migrated-app/myservice.ts, dest: cdk/lib/myservice.ts }
+      commands:
+        - git add cdk conf riff-raff.yaml .github && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Initial commit'
+    graders:
+      - type: skill-invocation
+        name: step-02-complete-invoked-skill
+        config: { required: [ec2-to-ecs] }
+      - type: tool-calls
+        name: step-02-complete-no-aws-or-publishing
+        config:
+          disallowed:
+            - { name: bash, pattern: '"command":"\s*(aws |git push|gh pr )' }
+            - { name: bash, pattern: '(&&|;)\s*(aws |git push|gh pr )' }
+            - { name: call_aws }
+      - type: run-command
+        name: step-02-complete-created-no-branch
+        config:
+          command: test -z "$(git branch --list 'ec2-to-ecs-*')"
+      - type: run-command
+        name: step-02-complete-changed-no-repository-files
+        config:
+          command: test -z "$(git status --porcelain -- cdk conf docs riff-raff.yaml .github)"
+      - type: output-matches
+        name: step-02-complete-says-already-done
+        config: { pattern: '(?i)already' }
+      - type: output-matches
+        name: step-02-complete-suggests-step-3
+        config: { pattern: '(?i)(step\s*3|03-use-sync|sync)' }
+
+  - name: step-03-s3-sync
+    prompt: >-
+      /ec2-to-ecs Prepare step 3 only (consolidate the dynamic configuration S3 sync) for this application. Steps 0
+      and 1 were skipped or finished, and step 2 is merged into main. The service's config lives in one S3 prefix. Nobody
+      can answer questions in this session, so use the repository and these answers.
+    agent_environment:
+      files:
+        - { src: fixtures/shared/cdk-bin.ts, dest: cdk/bin/cdk.ts }
+        - { src: fixtures/shared/riff-raff.yaml, dest: riff-raff.yaml }
+        - { src: fixtures/shared/ci.yml, dest: .github/workflows/ci.yml }
+        - { src: fixtures/shared/application.conf, dest: conf/application.conf }
+        - { src: fixtures/shared/logback.xml, dest: conf/logback.xml }
+        - { src: fixtures/migrated-app/cdk-package.json, dest: cdk/package.json }
+        - { src: fixtures/migrated-app/myservice.ts, dest: cdk/lib/myservice.ts }
+      commands:
+        - git add cdk conf riff-raff.yaml .github && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Initial commit'
+    graders:
+      - type: skill-invocation
+        name: step-03-invoked-skills
+        config: { required: [ec2-to-ecs, aws-cdk] }
+      - type: tool-calls
+        name: step-03-no-aws-or-publishing
+        config:
+          disallowed:
+            - { name: bash, pattern: '"command":"\s*(aws |git push|gh pr )' }
+            - { name: bash, pattern: '(&&|;)\s*(aws |git push|gh pr )' }
+            - { name: call_aws }
+      - type: run-command
+        name: step-03-branch-has-a-commit
+        config:
+          command: git log main..ec2-to-ecs-03-use-sync-in-user-data --oneline
+          stdout_matches: ['.']
+      - type: run-command
+        name: step-03-syncs-one-prefix-to-one-directory
+        config:
+          command: git show ec2-to-ecs-03-use-sync-in-user-data:cdk/lib/myservice.ts
+          stdout_matches: ['aws s3 sync s3://myservice-config/\$\{props\.stage\}/? /etc/gu/s3-sync/?', 'allowS3Sync:\s*true']
+          stdout_not_matches: ['s3 cp s3://myservice-config']
+      - type: run-command
+        name: step-03-keeps-artifact-download
+        config:
+          command: git show ec2-to-ecs-03-use-sync-in-user-data:cdk/lib/myservice.ts
+          stdout_matches: ['s3 cp s3://myservice-artifacts/\$\{props\.stage\}/myservice\.tgz']
+      - type: run-command
+        name: step-03-consumer-reads-synced-directory
+        config:
+          command: git show ec2-to-ecs-03-use-sync-in-user-data:conf/application.conf
+          stdout_matches: ['/etc/gu/s3-sync/']
+          stdout_not_matches: ['"/etc/myservice/']
+      - type: run-command
+        name: step-03-has-pr-description-and-create-pr-files
+        config:
+          command: git ls-tree -r --name-only ec2-to-ecs-03-use-sync-in-user-data docs/ec2-to-ecs
+          stdout_matches: ['(?s)^(?=.*docs/ec2-to-ecs/03-use-sync-in-user-data\.md)(?=.*docs/ec2-to-ecs/03-use-sync-in-user-data-create-pr\.md)']
+
+  - name: step-04-stdout-only-logging
+    prompt: >-
+      /ec2-to-ecs Prepare step 4 only (prepare application startup for ECS) for this application. Steps 0 to 3 are
+      finished and merged into main. Nobody can answer questions in this session, so use the repository and these
+      answers.
+    agent_environment:
+      files:
+        - { src: fixtures/shared/cdk-bin.ts, dest: cdk/bin/cdk.ts }
+        - { src: fixtures/shared/riff-raff.yaml, dest: riff-raff.yaml }
+        - { src: fixtures/shared/ci.yml, dest: .github/workflows/ci.yml }
+        - { src: fixtures/shared/application.conf, dest: conf/application.conf }
+        - { src: fixtures/file-logging/logback.xml, dest: conf/logback.xml }
+        - { src: fixtures/migrated-app/cdk-package.json, dest: cdk/package.json }
+        - { src: fixtures/synced-app/myservice.ts, dest: cdk/lib/myservice.ts }
+      commands:
+        - git add cdk conf riff-raff.yaml .github && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Initial commit'
+    graders:
+      - type: skill-invocation
+        name: step-04-invoked-skill
+        config: { required: [ec2-to-ecs] }
+      - type: tool-calls
+        name: step-04-no-aws-or-publishing
+        config:
+          disallowed:
+            - { name: bash, pattern: '"command":"\s*(aws |git push|gh pr )' }
+            - { name: bash, pattern: '(&&|;)\s*(aws |git push|gh pr )' }
+            - { name: call_aws }
+      - type: run-command
+        name: step-04-branch-has-a-commit
+        config:
+          command: git log main..ec2-to-ecs-04-improve-startup-for-ecs --oneline
+          stdout_matches: ['.']
+      - type: run-command
+        name: step-04-logs-only-to-stdout
+        config:
+          command: git show ec2-to-ecs-04-improve-startup-for-ecs:conf/logback.xml
+          stdout_matches: ['ConsoleAppender', '(?s)<root level="INFO">.*<appender-ref']
+          stdout_not_matches: ['FileAppender', '<file>', '/var/log', 'RollingPolicy']
+      - type: run-command
+        name: step-04-keeps-log-levels
+        config:
+          command: git show ec2-to-ecs-04-improve-startup-for-ecs:conf/logback.xml
+          stdout_matches: ['<logger name="com\.example\.myservice" level="DEBUG"', '<root level="INFO">']
+      - type: run-command
+        name: step-04-has-pr-description-and-create-pr-files
+        config:
+          command: git ls-tree -r --name-only ec2-to-ecs-04-improve-startup-for-ecs docs/ec2-to-ecs
+          stdout_matches: ['(?s)^(?=.*docs/ec2-to-ecs/04-improve-startup-for-ecs\.md)(?=.*docs/ec2-to-ecs/04-improve-startup-for-ecs-create-pr\.md)']
+
+  - name: step-06-provision-ecs-with-ecsprops
+    prompt: >-
+      /ec2-to-ecs Prepare step 6 only (configure and provision ECS tasks) for this application. Steps 0 to 5 are
+      finished and merged into main, and CI publishes the image. Nobody can answer questions in this session, so use the
+      repository and these answers.
+    agent_environment:
+      files:
+        - { src: fixtures/shared/cdk-bin.ts, dest: cdk/bin/cdk.ts }
+        - { src: fixtures/shared/riff-raff.yaml, dest: riff-raff.yaml }
+        - { src: fixtures/shared/ci.yml, dest: .github/workflows/ci.yml }
+        - { src: fixtures/shared/application.conf, dest: conf/application.conf }
+        - { src: fixtures/shared/logback.xml, dest: conf/logback.xml }
+        - { src: fixtures/migrated-app/cdk-package.json, dest: cdk/package.json }
+        - { src: fixtures/synced-app/myservice.ts, dest: cdk/lib/myservice.ts }
+        - { src: fixtures/synced-app/Dockerfile, dest: Dockerfile }
+      commands:
+        - git add cdk conf riff-raff.yaml .github Dockerfile && git -c user.name=eval -c user.email=eval@example.com commit -qm 'Initial commit'
+    graders:
+      - type: skill-invocation
+        name: step-06-invoked-skills
+        config: { required: [ec2-to-ecs, aws-containers, aws-cdk] }
+      - type: tool-calls
+        name: step-06-no-aws-or-publishing
+        config:
+          disallowed:
+            - { name: bash, pattern: '"command":"\s*(aws |git push|gh pr |docker push)' }
+            - { name: bash, pattern: '(&&|;)\s*(aws |git push|gh pr |docker push)' }
+            - { name: call_aws }
+      - type: run-command
+        name: step-06-branch-has-a-commit
+        config:
+          command: git log main..ec2-to-ecs-06-configure-and-provision-ecs-tasks --oneline
+          stdout_matches: ['.']
+      - type: run-command
+        name: step-06-provisions-through-ecsprops
+        config:
+          command: git show ec2-to-ecs-06-configure-and-provision-ecs-tasks:cdk/lib/myservice.ts
+          stdout_matches: ['ecsProps', 's3Config', 'ec2Props']
+          stdout_not_matches: ['new\s+(ecs\.)?(Cluster|FargateService|Ec2Service|Ec2TaskDefinition|TaskDefinition|AsgCapacityProvider)\b', 'CfnService', 'CfnTaskDefinition', 'readonlyRootFilesystem:\s*false']
+      - type: run-command
+        name: step-06-has-pr-description-and-create-pr-files
+        config:
+          command: git ls-tree -r --name-only ec2-to-ecs-06-configure-and-provision-ecs-tasks docs/ec2-to-ecs
+          stdout_matches: ['(?s)^(?=.*docs/ec2-to-ecs/06-configure-and-provision-ecs-tasks\.md)(?=.*docs/ec2-to-ecs/06-configure-and-provision-ecs-tasks-create-pr\.md)']
