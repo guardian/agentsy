@@ -7,11 +7,11 @@ argument-hint: '<the app''s runtime dependencies discovered in Phase 0>'
 # E2E stack setup
 
 Scaffold `e2e-tests/` and build the Testcontainers-based local stack. This is
-Phases 1–2 of the playbook. **Read
-[../e2e-test-setup/reference/e2e-playbook.md](../e2e-test-setup/reference/e2e-playbook.md)
-§2–§5 first** and use the captured [stack.md](../e2e-test-setup/reference/stack.md)
-reference as a worked example of the patterns below — adapt them to the target
-project rather than copying verbatim.
+Phases 1–2 of the playbook. **Read §2–§5 of the `e2e-test-setup` skill's
+`reference/e2e-playbook.md` first** and use its `reference/stack.md` as a worked
+example of the patterns below — adapt them to the target project rather than
+copying verbatim. Other `reference/` paths in this skill also refer to the
+`e2e-test-setup` skill.
 
 ## Prerequisites
 - Phase 0 discovery complete: dependencies enumerated, auth model known, and —
@@ -22,7 +22,7 @@ project rather than copying verbatim.
 
 Create an `e2e-tests/` folder independent of the app's build, following the
 pattern in the reference
-[scaffold.md](../e2e-test-setup/reference/scaffold.md):
+`reference/scaffold.md`:
 
 - **Match the app's JavaScript package manager** (playbook guiding principle 5):
   detect what the main project uses — npm, yarn or pnpm — and use that same
@@ -40,14 +40,14 @@ pattern in the reference
   and `dev` (app as a container against remote infra, watch). Add a checked-in
   structural validator for the Phase 1 scaffold contract.
 - `playwright.config.ts` — follow the pattern in
-  [playwright.md](../e2e-test-setup/reference/playwright.md):
+  `reference/playwright.md`:
   `defineBddConfig({ features, steps })`, `globalSetup`, `fullyParallel`, capped
   `workers`, `retries: 1`, per-test `timeout` + `expect.timeout`, trace/video/
   screenshot on first-retry/failure, and `launchOptions.args` with
   `--host-resolver-rules` for any browser-facing HTTPS mocks
   (`ignoreHTTPSErrors: true`).
 - `global-setup.ts` — follow the pattern in
-  [playwright.md](../e2e-test-setup/reference/playwright.md): start (or
+  `reference/playwright.md`: start (or
   reuse) the stack, write connection details to a gitignored file, tear down the
   owned stack in the returned teardown fn.
 - Pin the toolchain in `.tool-versions` / `mise.toml` (Node ≥ 22.9.0; enable
@@ -55,7 +55,7 @@ pattern in the reference
 
 ## Build the stack (Phase 2)
 
-Follow the patterns captured in [stack.md](../e2e-test-setup/reference/stack.md)
+Follow the patterns captured in `reference/stack.md`
 (orchestration + per-container recipes).
 
 1. **One network per run**: `const network = await new Network().start();`
@@ -188,7 +188,7 @@ yarn validate:stack
 The script boots the **CI-mode** stack, probes `/_healthcheck`, verifies
 Postgres/LocalStack routing, inspects logs, tears down, and detects leaked
 containers/networks. Write it to the conventions in the
-[e2e-stack instructions](../../../../instructions/e2e-stack.instructions.md): non-
+`instructions/e2e-stack.instructions.md` in the agentsy repository: non-
 interactive, non-zero exit on any failed assertion, cleanup in a trap/finally
 block, and local-only infra (dummy AWS credentials, reject real AWS endpoints).
 It must prove AWS routing goes to LocalStack — list seeded resources
@@ -212,7 +212,7 @@ Guardian editorial-tools detail (Scala/Play apps behind pan-domain auth).
 The datastore is the reference example of running a dependency for real (playbook
 §4.4): it lives in the separate private `guardian/workflow` repo. Locally it's
 cloned into `e2e-tests/target/workflow-backend/` by a checkout script (see
-[stack.md](../e2e-test-setup/reference/stack.md)),
+`reference/stack.md`),
 resolved via `WORKFLOW_BACKEND_DIR` or the default target path
 (`getBackendDir`). In CI it's checked out with a GitHub App token — see the
 "Guardian specifics" section of the `e2e-ci-workflow` skill.
@@ -221,7 +221,7 @@ resolved via `WORKFLOW_BACKEND_DIR` or the default target path
 Both app and datastore images install `java`, `sbt`, `nodejs`, `aws-cli` via
 `mise` from a copied `.tool-versions`, then `corepack enable` for `yarn`. Base
 image is `debian:bookworm-slim` (Corretto/JDK need glibc, so **not** Alpine). See
-[dockerfiles.md](../e2e-test-setup/reference/dockerfiles.md).
+`reference/dockerfiles.md`.
 
 ### Running from source
 - Frontend: `yarn build-dev` (webpack watch) alongside Play dev-mode `run` (see
@@ -239,16 +239,15 @@ a small `sbtCacheBindMounts()` helper that reads
 mounts when they're unset, so the stack still works outside the devcontainer.
 Also cache the mise download dir in the Dockerfiles via a BuildKit cache mount
 (`--mount=type=cache,target=/mise/cache,sharing=locked`). See
-[stack.md](../e2e-test-setup/reference/stack.md) and
-[dockerfiles.md](../e2e-test-setup/reference/dockerfiles.md).
+`reference/stack.md` and `reference/dockerfiles.md`.
 
 ### Pan-domain auth
 - Generate a fresh RSA keypair per run
-  ([panDomainKeys.ts](../e2e-test-setup/reference/auth.md)).
+  (`panDomainKeys.ts` in `reference/auth.md`).
 - Append the keys to the pan-domain settings uploaded to S3
-  ([seedS3.ts](../e2e-test-setup/reference/seeding.md)).
+  (`seedS3.ts` in `reference/seeding.md`).
 - Tests sign a cookie with `@guardian/pan-domain-node`
-  ([panDomainCookie.ts](../e2e-test-setup/reference/auth.md)); role emails
+  (`panDomainCookie.ts` in `reference/auth.md`); role emails
   must match `fixtures/permissions/permissions.json`.
 
 ### Network aliases / hostnames

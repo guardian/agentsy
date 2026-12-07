@@ -7,11 +7,10 @@ argument-hint: '<the upstream service to mock or the data to seed>'
 # E2E fixtures and mocks
 
 Phase 3 of the playbook: mock the app's upstream HTTP dependencies and seed the
-test data the app reads. **Read
-[../e2e-test-setup/reference/e2e-playbook.md](../e2e-test-setup/reference/e2e-playbook.md)
-§4.2–§4.4 first** and use the captured [stack.md](../e2e-test-setup/reference/stack.md)
-and [scaffold.md](../e2e-test-setup/reference/scaffold.md) references as worked
-examples of the patterns below.
+test data the app reads. **Read §4.2–§4.4 of the `e2e-test-setup` skill's
+`reference/e2e-playbook.md` first** and use its `reference/stack.md` and
+`reference/scaffold.md` as worked examples of the patterns below. Other
+`reference/` paths in this skill also refer to the `e2e-test-setup` skill.
 
 > **Server-side, not browser-side** (guiding principle 1): the `dev` / `dev:local`
 > environments must work with no browser setup. Resolve mocks server-side (Docker
@@ -24,7 +23,7 @@ examples of the patterns below.
 Do **not** build a Dockerfile per mock. Run every mock from the same
 `wiremock/wiremock` image, differing only by the bind-mounted fixture root and
 command flags. Follow the pattern in `startMockWiremock` + `MOCK_WIREMOCK_CONFIGS` in
-[stack.md](../e2e-test-setup/reference/stack.md).
+`reference/stack.md`.
 
 To add a mock:
 1. Create `fixtures/<service>/` containing WireMock `mappings/` (stub rules) and
@@ -43,7 +42,7 @@ To add a mock:
      when a body must be served verbatim (e.g. a JS library).
 3. Kick off its start in the mocks `Promise.all` batch in `startLocalStack`.
 4. If the browser reaches it over HTTPS, add a `--host-resolver-rules` mapping in
-   [playwright.config.ts](../e2e-test-setup/reference/playwright.md).
+  `reference/playwright.md`.
 
 Bind-mount the fixture dir read-only at the WireMock root and point WireMock at
 it with `--root-dir` so nothing in the base image is shadowed. WireMock runs as
@@ -54,15 +53,15 @@ it with `--root-dir` so nothing in the base image is shadowed. WireMock runs as
 Seed with the stock image's CLI after the container is ready; no custom image.
 
 - **SQL (Postgres):** follow the pattern in
-  [seedDatabase.ts](../e2e-test-setup/reference/seeding.md). Copy CSVs in,
+  `seedDatabase.ts` in `reference/seeding.md`. Copy CSVs in,
   `\copy table(cols) from ... (format csv, header true)`. **Seed parent tables
   before FK children.** Run only **after** the owning service's migrations have
   created the schema (its healthcheck triggers them).
 - **DynamoDB (LocalStack):** follow the pattern in
-  [seedDynamodb.ts](../e2e-test-setup/reference/seeding.md). `awslocal
+  `seedDynamodb.ts` in `reference/seeding.md`. `awslocal
   dynamodb create-table` then `batch-write-item --request-items file://...`.
 - **S3 (LocalStack):** follow the pattern in
-  [seedS3.ts](../e2e-test-setup/reference/seeding.md). Create buckets in the
+  `seedS3.ts` in `reference/seeding.md`. Create buckets in the
   app's region, `awslocal s3 cp` the objects. Bucket/key names must match exactly
   what the app requests.
 
@@ -71,7 +70,7 @@ Seed with the stock image's CLI after the container is ready; no custom image.
 Prefer real, minimal, synthetic data over guesses. Source it in this order:
 
 - **Pan-domain settings:** reuse the reference's mocked pan-domain fixture as-is
-  ([fixtures/pan-domain-settings/](../e2e-test-setup/reference/auth.md));
+  (`fixtures/pan-domain-settings/` in `reference/auth.md`);
   the per-run signing keys are appended at seed time (see `seedS3.ts`), so nothing
   else needs changing.
 - **Permission cache:** read the **app's source** to find which permission(s) it
@@ -86,7 +85,7 @@ Prefer real, minimal, synthetic data over guesses. Source it in this order:
   the user** to supply an example response for that service.
 
 ## Fixture folder layout
-Follow the layout in [scaffold.md](../e2e-test-setup/reference/scaffold.md): `db/` (CSVs),
+Follow the layout in `reference/scaffold.md`: `db/` (CSVs),
 `dynamodb/`, `permissions/`, plus one folder per mocked service
 (`mappings/` + `__files/`), and any auth-settings folders.
 
@@ -108,8 +107,8 @@ yarn validate:fixtures
 The script starts the stack, probes every WireMock route (`/__admin/health` and
 each stubbed path), verifies the seeded S3/DynamoDB records, checks the synthetic
 auth data, inspects unmatched requests and app/mock logs, and confirms cleanup.
-Write it to the conventions in the
-[e2e-stack instructions](../../../../instructions/e2e-stack.instructions.md): non-
+Write it to the conventions in `instructions/e2e-stack.instructions.md` in the
+agentsy repository: non-
 interactive, non-zero exit on any mismatch, cleanup in a trap/finally block, and
 synthetic data only.
 
@@ -125,7 +124,7 @@ sections to match any mock or fixture change made here (see the
 
 ### The mocked upstreams (reference stack)
 All run from the shared WireMock image via `MOCK_WIREMOCK_CONFIGS` in
-[containers.ts](../e2e-test-setup/reference/stack.md):
+`containers.ts` in `reference/stack.md`:
 
 | Mock | Hostname alias | Browser-facing https | Templating |
 |------|----------------|----------------------|------------|
