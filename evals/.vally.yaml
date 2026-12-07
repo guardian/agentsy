@@ -5,3 +5,7 @@ paths:
 plugins:
   reporter:
     - ./reporters/html-report.mjs
+suites:
+  all:
+    evals:
+      - '**/eval.yaml'

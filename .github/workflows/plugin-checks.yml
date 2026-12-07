@@ -1,4 +1,4 @@
-name: Plugin checks
+name: Plugin checks and evals
 
 on:
   pull_request:
@@ -8,6 +8,7 @@ on:
       - 'CODEOWNERS'
       - 'checks/**'
       - '.github/workflows/plugin-checks.yml'
+      - 'evals/**'
   push:
     branches:
       - main
@@ -17,7 +18,8 @@ on:
       - 'CODEOWNERS'
       - 'checks/**'
       - '.github/workflows/plugin-checks.yml'
-  workflow_dispatch: 
+      - 'evals/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,17 +27,43 @@ permissions:
 jobs:
   check-plugins:
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      copilot-requests: write
+      pull-requests: write
+
+    concurrency:
+      group: evals-${{ github.workflow_ref }}
+      cancel-in-progress: false
+
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+
       - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .tool-versions
+
       - run: npm ci --prefix checks --ignore-scripts
+
       - run: node --test checks/check-plugins.test.mjs
+
       - name: Check plugins
         env:
           BASE_COMMIT: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: npm --prefix checks --silent run check-plugins -- "$BASE_COMMIT"
+        run: |
+          if [[ -n "$BASE_COMMIT" ]]; then
+            npm --prefix checks --silent run check-plugins -- "$BASE_COMMIT"
+          else
+            npm --prefix checks --silent run check-plugins
+          fi
+
+      - uses: github/evals-action@v0.2.3
+        with:
+          working-directory: evals
+          suite: all
+          runs: 1
+          upload-transcripts: false
