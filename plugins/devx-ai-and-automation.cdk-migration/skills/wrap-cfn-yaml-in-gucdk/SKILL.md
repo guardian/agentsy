@@ -5,6 +5,8 @@ description: Wrap an existing CloudFormation YAML template in a GuCDK stack usin
 
 Wrap the existing CloudFormation YAML in GuCDK without changing any infrastructure, so that CDK merely wraps the template (`CDK(cfn.yaml) -> cfn.json`).
 
+Before scaffolding, identify the stages from the repository's deployment configuration and the CloudFormation template. If there is no explicit deployment stage list, look for stage-specific template mappings and deployment references. The template's `Stage` default and `amiTags.AmigoStage` are not deployment filters: the latter selects an AMI. Do not assume PROD is the only stage when the template has explicit configuration for CODE as well.
+
 1. If the repo has no `cdk/` project, create one with `npx @guardian/cdk@latest new --app <app> --stack <stack> --stage <STAGE> --package-manager npm --yaml-template-location <path>`, taking `<app>` and `<stack>` from the app's `riff-raff.yaml` and repeating `--stage` for each stage the YAML is deployed to, even if the rest of the repo uses yarn. Otherwise:
    - add a new `GuStack` subclass in `cdk/lib/<app>.ts`, where `<app>` is the app name from the app's `riff-raff.yaml`, whose constructor does nothing but `new CfnInclude(this, 'YamlTemplate', { templateFile: join(__dirname, '<relative path to yaml>') })`;
    - export `GuStackProps` for each stage the YAML is deployed to (with `app` and `stack` taken from the app's `riff-raff.yaml`) and instantiate one stack per stage in `cdk/bin/cdk.ts`;
