@@ -447,13 +447,15 @@ function parseDiff(patch) {
 }
 
 const largeDiffLines = 400;
+const largeDiffChars = 40_000;
 const statusLabels = { added: "New", deleted: "Deleted", renamed: "Renamed" };
 
 function renderDiffFile(file) {
   const path = file.status === "renamed" ? `${file.oldPath} → ${file.newPath}` : file.status === "deleted" ? file.oldPath : file.newPath;
-  const large = file.additions + file.deletions > largeDiffLines;
+  const large = file.rows.length > largeDiffLines || file.rows.reduce((n, row) => n + row.text.length, 0) > largeDiffChars;
   let body;
   if (file.binary) body = '<div class="diff-empty">Binary file not shown.</div>';
+  else if (large) body = '<div class="diff-empty">File contents omitted from this report. See the raw patch for the full diff.</div>';
   else if (!file.rows.length) body = `<div class="diff-empty">${file.status === "renamed" ? "File renamed without changes." : "No content changes."}</div>`;
   else body = `<table class="diff-table"><tbody>${file.rows.map(renderDiffRow).join("")}</tbody></table>`;
 
@@ -461,7 +463,7 @@ function renderDiffFile(file) {
     <summary class="diff-file-head">${chevron}
       <span class="diff-path">${esc(path)}</span>
       ${statusLabels[file.status] ? `<span class="diff-status diff-status-${file.status}">${statusLabels[file.status]}</span>` : ""}
-      ${large ? '<span class="diff-status">Large diff, collapsed</span>' : ""}
+      ${large ? '<span class="diff-status">Large diff omitted</span>' : ""}
       <span class="diffstat"><span class="pass">+${file.additions}</span><span class="fail">−${file.deletions}</span>${diffstatBlocks(file)}</span>
     </summary>
     ${body}
