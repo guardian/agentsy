@@ -17,6 +17,7 @@ on:
       - 'CODEOWNERS'
       - 'checks/**'
       - '.github/workflows/plugin-checks.yml'
+  workflow_dispatch: 
 
 permissions:
   contents: read
