@@ -30,7 +30,7 @@ The agents vally starts are separate from your session, so they don't see its co
 
 1. Open the repository, and make sure `mise` is on the `PATH` in VS Code's integrated terminal, for example by [activating mise](https://mise.jdx.dev/getting-started.html) in your shell's start-up file.
 2. Use Copilot Chat in agent mode, which can run terminal commands, and ask it to run or read an eval as in the Copilot CLI steps. Alternatively, run `evals/evals.sh` from the repository root and point Chat at the run's directory.
-3. Open a run's `report.html` in a browser, or run `mise exec -- vally serve evals/<eval>/results` and open `http://127.0.0.1:3200`.
+3. Open a run's `report.html` in a browser, or run `mise exec -- vally serve evals/results/<eval>` and open `http://127.0.0.1:3200`.
 
 ## Glossary
 
@@ -74,7 +74,7 @@ An eval defines one or more stimuli. A run executes one or more trials per stimu
 | `<eval>/eval.yaml` | The eval: defaults (model, runs, timeout), the agent's environment (skills, git clone, files, commands), stimuli and their deterministic graders. Its graders alone decide whether a trial passes |
 | `<eval>/judge.yaml` | An optional second spec, with stimuli of the same names, holding an LLM judge (`prompt` grader) with a rubric that compares each trial's diff with the golden patch |
 | `<eval>/fixtures/<stimulus>/reference.diff` | The golden patch: the real commit a person made for the task |
-| `<eval>/results/<timestamp>/` | One run: `results.jsonl`, `judge.jsonl`, `diffs/`, `eval-results.md`, `report.html`, `otel-spans.jsonl` and session logs |
+| `evals/results/<eval>/<timestamp>/` | One run: `results.jsonl`, `judge.jsonl`, `diffs/`, `eval-results.md`, `report.html`, `otel-spans.jsonl` and session logs |
 
 ## Suggested lifecycle
 
@@ -103,7 +103,7 @@ flowchart TD
 2. **Lint** with `mise exec -- vally lint --eval-spec evals/<eval>/eval.yaml`. It's fast and needs no credits.
 3. **Check the graders with oracle.** `mise exec -- vally oracle --eval-spec evals/<eval>/eval.yaml` sets up each stimulus, applies its golden patch and runs the graders without an agent. A grader that fails on the reference is wrong. Add `--no-golden-input` for the opposite check: with nothing applied, the graders should fail.
 4. **Run a baseline** with `evals/evals.sh <eval>`, which runs `vally eval` and then the judge (see [Grading](#grading)). Use several trials per stimulus (`--runs 3`, or `defaults.runs`) to see variance.
-5. **Inspect the run.** Start with `eval-results.md` for pass rates per grader, then `report.html` for each trial's diff beside the golden patch, and `judge.jsonl` for the judge's reasons. `mise exec -- vally serve evals/<eval>/results` browses runs over time.
+5. **Inspect the run.** Start with `eval-results.md` for pass rates per grader, then `report.html` for each trial's diff beside the golden patch, and `judge.jsonl` for the judge's reasons. `mise exec -- vally serve evals/results/<eval>` browses runs over time.
 6. **Decide what is at fault** and feed it back (see [Feeding the results back](#feeding-the-results-back)).
 7. **Rerun and compare** against the baseline before claiming an improvement.
 8. **Commit** the skill or eval change.
@@ -131,7 +131,7 @@ These are cheap, repeatable and decide the verdict. `--require-pass` makes `vall
 `vally eval` doesn't give a judge the golden patch, so the judge runs afterwards over the finished run:
 
 ```sh
-run=evals/<eval>/results/<timestamp>
+run=evals/results/<eval>/<timestamp>
 mise exec -- vally grade --eval-spec evals/<eval>/judge.yaml --run-dir "$run" --output jsonl \
   < "$run/results.jsonl" > "$run/judge.jsonl"
 ```
@@ -166,7 +166,7 @@ Two further loops make the feedback stick:
 ## Notes for this repository
 
 - `evals/evals.sh [eval] [vally eval options]` runs one eval or all of them, then the judge. It exits non-zero when a trial fails or judging errors.
-- The script writes to `evals/<eval>/results/`, overriding the shared `evals/results/` default in `.vally.yaml`. Copilot Evals saves its runs under `.copilot/evals/results/` instead.
+- The script groups runs by eval under `evals/results/<eval>/`. Copilot Evals saves its runs under `.copilot/evals/results/` instead.
 - Prompt and panel graders need `--judge-model` or `defaults.judge_model`, as vally's default judge model isn't available to our Copilot entitlement.
 
 ## References
