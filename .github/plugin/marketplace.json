@@ -23,7 +23,7 @@
     {
       "name": "devx-ai-and-automation.cdk-migration",
       "description": "Migrate CloudFormation YAML templates to GuCDK.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "source": "./plugins/devx-ai-and-automation.cdk-migration"
     },
     {
