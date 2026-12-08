@@ -26,12 +26,10 @@ agent_environment:
   # Only the skill under test, not every skill in the cdk-migration plugin
   skills:
     - ../../plugins/devx-ai-and-automation.cdk-migration/skills/wrap-cfn-yaml-in-gucdk
-  # Each stimulus shallow-clones only its starting commit, and the remote goes so the agent can't fetch the real migration
+  # Each stimulus shallow-clones only its starting commit. The remote then points at a repo that doesn't exist so the
+  # agent can't fetch the real migration.  GuCDK then takes the gu:repo tag from that.
   commands:
-    - git remote remove origin
-  env:
-    # The clones have no git remote, so GuCDK takes the gu:repo tag from this CDK context
-    CDK_CONTEXT_JSON: '{"repository_url":"https://github.com/guardian/repository"}'
+    - git remote set-url origin https://github.com/guardian/non-existent.git
 
 stimuli:
   - name: flexible-restorer
