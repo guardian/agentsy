@@ -8,8 +8,7 @@ disable-model-invocation: true
 
 Set up a self-contained end-to-end test suite on this project by following the
 same patterns used to build a reference e2e setup, per the
-**`e2e-test-setup` skill** and its
-[reference playbook](../e2e-test-setup/reference/e2e-playbook.md). Use the
+**`e2e-test-setup` skill** and its `reference/e2e-playbook.md`. Use the
 `e2e-test-setup` agent's phased approach, adapting each pattern to this project's
 stack rather than copying the reference stack.
 

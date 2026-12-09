@@ -2,7 +2,7 @@
 # binaries are published from GitHub Actions without the provenance attestation earlier releases had, which mise's
 # npm trust policy treats as a downgrade
 [tools."npm:@microsoft/vally-cli"]
-version = "0.21.0"
+version = "0.22.0"
 trust_policy_excludes = [
   "@github/copilot-sdk@1.0.34",
   "@github/copilot-sdk-darwin-arm64@1.0.34",
@@ -14,3 +14,7 @@ trust_policy_excludes = [
   "@github/copilot-sdk-win32-arm64@1.0.34",
   "@github/copilot-sdk-win32-x64@1.0.34",
 ]
+
+[env]
+# Use the SDK's bundled runtime rather than inheriting a potentially incompatible Copilot CLI.
+COPILOT_CLI_PATH = false

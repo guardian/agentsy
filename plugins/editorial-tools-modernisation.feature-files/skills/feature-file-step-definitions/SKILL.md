@@ -22,7 +22,7 @@ stack alongside the step definitions rather than stubbing everything in the test
 - "Extend the e2e stack / add fixtures so this new feature's steps can run."
 
 ## How the suite runs
-The [test-e2e runner](../../../e2e-tests/scripts/test-e2e) does two things:
+The target project's `e2e-tests/scripts/test-e2e` runner does two things:
 1. `npm exec bddgen` — playwright-bdd reads the `.feature` files and generated step definitions and emits Playwright test files.
 2. `npm exec playwright test` — runs the generated tests.
 
@@ -30,11 +30,11 @@ So every Gherkin step needs a matching step definition, and a Playwright config 
 
 ## Procedure
 
-1. **Reuse the existing BDD config.** [playwright.config.ts](../../../playwright.config.ts) already calls `defineBddConfig({ features: 'e2e-tests/features/**/*.feature', steps: 'e2e-tests/steps/**/*.ts' })` and wires [e2e-tests/globalSetup.ts](../../../e2e-tests/globalSetup.ts), which starts (or reuses) the local stack. Add new step files under `e2e-tests/steps/` — do not create a second config.
+1. **Reuse the existing BDD config.** `playwright.config.ts` already calls `defineBddConfig({ features: 'e2e-tests/features/**/*.feature', steps: 'e2e-tests/steps/**/*.ts' })` and wires `e2e-tests/globalSetup.ts`, which starts (or reuses) the local stack. Add new step files under `e2e-tests/steps/` — do not create a second config.
 
 2. **Read the feature file** and list every unique `Given`/`When`/`Then`/`And` step. Steps shared across scenarios must resolve to one shared definition — keep wording identical in the feature file so a single step matches.
 
-3. **Reuse the existing fixtures.** [e2e-tests/steps/fixtures.ts](../../../e2e-tests/steps/fixtures.ts) already extends the playwright-bdd `test` with a `stack` fixture (base URL from global setup) and a `signIn(role)` fixture (pan-domain cookie via [panDomainCookie.ts](../../../e2e-tests/setup/panDomainCookie.ts)), and exports `Given`/`When`/`Then`/`expect`. Import these in new step files instead of re-implementing setup. The shared Background steps live in [e2e-tests/steps/background.steps.ts](../../../e2e-tests/steps/background.steps.ts).
+3. **Reuse the existing fixtures.** `e2e-tests/steps/fixtures.ts` already extends the playwright-bdd `test` with a `stack` fixture (base URL from global setup) and a `signIn(role)` fixture (pan-domain cookie via `e2e-tests/setup/panDomainCookie.ts`), and exports `Given`/`When`/`Then`/`expect`. Import these in new step files instead of re-implementing setup. The shared Background steps live in `e2e-tests/steps/background.steps.ts`.
 
 4. **Implement steps with the shared `Given`/`When`/`Then`.** Group by feature area under `e2e-tests/steps/`:
    ```ts

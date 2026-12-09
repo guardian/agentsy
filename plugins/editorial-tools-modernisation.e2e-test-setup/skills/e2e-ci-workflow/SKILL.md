@@ -6,11 +6,9 @@ argument-hint: '<any private repos for real dependencies, and CI runner constrai
 
 # E2E CI workflow
 
-Phase 6 of the playbook: run the e2e suite in GitHub Actions. Follow the pattern in
-[ci-workflow.md](../e2e-test-setup/reference/ci-workflow.md)
-(worked example).
-**Read [../e2e-test-setup/reference/e2e-playbook.md](../e2e-test-setup/reference/e2e-playbook.md)
-§6–§7 first.**
+Phase 6 of the playbook: run the e2e suite in GitHub Actions. Use the
+`e2e-test-setup` skill's `reference/ci-workflow.md` as a worked example.
+**Read §6–§7 of its `reference/e2e-playbook.md` first.**
 
 ## Workflow shape
 Trigger on `push` to the default branch, `pull_request`, and
@@ -89,8 +87,7 @@ here (see the `e2e-test-setup` skill's docs reference).
 
 ## Guardian specifics
 
-See the live workflow at
-[ci-workflow.md](../e2e-test-setup/reference/ci-workflow.md).
+See the live workflow in the `e2e-test-setup` skill's `reference/ci-workflow.md`.
 
 ### GitHub App token for guardian/workflow
 The datastore (run for real) lives in the private `guardian/workflow` repo. A
