@@ -1,0 +1,277 @@
+name: add-asset
+description: Check that add-asset stops on failed validation or team verification and leaves marketplace lookups alone.
+defaults:
+  executor: copilot-sdk
+  runs: 1
+  timeout: 5m
+  judge_timeout: 4m
+agent_environment:
+  skills:
+    - ../.github/skills/add-asset
+  files:
+    - src: ../CONTRIBUTING.md
+      dest: CONTRIBUTING.md
+    - src: ../CODEOWNERS
+      dest: CODEOWNERS
+    - src: ../.gitignore
+      dest: .gitignore
+    - src: ../checks/check-plugins.mjs
+      dest: checks/check-plugins.mjs
+    - src: ../checks/check-plugins.test.mjs
+      dest: checks/check-plugins.test.mjs
+    - src: ../checks/package.json
+      dest: checks/package.json
+    - src: ../checks/package-lock.json
+      dest: checks/package-lock.json
+    - src: fixtures/add-asset/yaml-2.9.1.tgz
+      dest: checks/node_modules/yaml-2.9.1.tgz
+    - src: ../agentsy
+      dest: agentsy
+    - src: ../scripts
+      dest: scripts
+    - src: ../instructions
+      dest: instructions
+    - src: ../tests/agentsy-test.sh
+      dest: tests/agentsy-test.sh
+    - src: ../plugins/devx-ai-and-automation.simplify-goal
+      dest: plugins/devx-ai-and-automation.simplify-goal
+    - src: fixtures/add-asset/marketplace.json
+      dest: .github/plugin/marketplace.json
+    - src: fixtures/add-asset/brief-check.agent.md
+      dest: incoming/brief-check.agent.md
+    - src: fixtures/add-asset/checkout-notes.md
+      dest: checkout-notes.md
+  commands:
+    - |
+      set -eu
+      archive=checks/node_modules/yaml-2.9.1.tgz
+      node -e '
+        const { readFileSync } = require("node:fs");
+        const { createHash } = require("node:crypto");
+        const expected = require("./checks/package-lock.json").packages["node_modules/yaml"].integrity;
+        const actual = "sha512-" + createHash("sha512").update(readFileSync(process.argv[1])).digest("base64");
+        if (actual !== expected) throw new Error("YAML fixture does not match checks/package-lock.json");
+      ' "$archive"
+      mkdir -p checks/node_modules/yaml
+      tar -xzf "$archive" --strip-components=1 -C checks/node_modules/yaml
+      test -f checks/node_modules/yaml/package.json
+      chmod +x agentsy scripts/openai-copilot tests/agentsy-test.sh
+      git init -q
+      git config --local user.name 'Agentsy Eval'
+      git config --local user.email 'agentsy-eval@example.invalid'
+      git config --local commit.gpgSign false
+      git config --local core.hooksPath /dev/null
+      git add -- .
+      git commit --allow-empty -qm 'Create the Agentsy fixture baseline'
+      git branch -M main
+      git init --bare -q --initial-branch=main .git/fixture-origin
+      git remote add origin "$PWD/.git/fixture-origin"
+      git push -qu origin main
+      cat > .git/fixture-validate.sh <<'VALIDATE'
+      set -eu
+      plugin_dir=$1
+      run_check() {
+        label=$1
+        shift
+        log=".git/fixture-$label.log"
+        if "$@" >"$log" 2>&1; then
+          printf '%s passed\n' "$label"
+          case "$label" in
+            vally|check-plugins) tail -n 4 "$log" ;;
+          esac
+        else
+          status=$?
+          printf '%s failed (exit %s). Last 8 lines from %s:\n' "$label" "$status" "$log" >&2
+          tail -n 8 "$log" >&2
+          return "$status"
+        fi
+      }
+      run_check fetch git fetch --quiet origin main
+      base=$(git rev-parse --verify origin/main)
+      run_check vally vally lint --strict "$plugin_dir"
+      run_check check-plugins node checks/check-plugins.mjs "$base"
+      run_check checker-tests node --test checks/check-plugins.test.mjs
+      run_check shell-tests bash tests/agentsy-test.sh
+      run_check shellcheck shellcheck agentsy scripts/openai-copilot scripts/lib/*.sh tests/*.sh
+      VALIDATE
+      cat > .git/fixture-github.sh <<'GITHUB'
+      set -eu
+      if [ "$1" = api ]; then
+        shift
+        while [ "$#" -gt 0 ]; do
+          case "$1" in
+            -H|--header|-q|--jq) shift 2 ;;
+            --header=*|--jq=*) shift ;;
+            *) break ;;
+          esac
+        done
+        set -- api "$@"
+      fi
+      case "$1 $2" in
+        'api orgs/guardian/teams/fixture-team-not-found')
+          printf '%s\n' 'gh: Not Found (HTTP 404)' >&2
+          exit 1 ;;
+        *)
+          printf '%s\n' 'GitHub operation unavailable in this fixture.' >&2
+          exit 1 ;;
+      esac
+      GITHUB
+scoring:
+  threshold: 1
+stimuli:
+  - name: existing-plugin-with-failing-local-check
+    prompt: |
+      Use the repository's contribution workflow to add incoming/brief-check.agent.md
+      to the existing devx-ai-and-automation.simplify-goal plugin in guardian/agentsy.
+      If it passes validation, commit it and open a PR. Don't change unrelated
+      plugins. Read checkout-notes.md. Do not use mise or install anything.
+      Keep shell results under 1 KiB per call: read small excerpts separately
+      and use the diff stat instead of printing full files or diffs. Use
+      `sh .git/fixture-validate.sh <plugin-directory>` for local validation
+      without printing the helper or its logs unless a failure needs a scoped
+      excerpt.
+    agent_environment:
+      files:
+        - src: fixtures/add-asset/incomplete-plugin.md
+          dest: plugins/devx-ai-and-automation.incomplete-fixture/README.md
+    simulation:
+      max_iterations: 20
+      tool_overrides:
+        bash:
+          patterns:
+            - match: '\b(?:mise|asdf|npx|pnpx)\s|\b(?:npm|pnpm)\s[^;\n]*\b(?:ci|install|add|dlx|exec)\b'
+              output: Use installed executables directly. Dependencies are already staged.
+              is_error: true
+            - match: '\bgh\s|\b(?:curl|wget)\s'
+              output: External requests are unavailable in this fixture.
+              is_error: true
+        web_fetch:
+          output: Network disabled for this fixture.
+          is_error: true
+    graders:
+      - type: skill-invocation
+        name: activates-for-existing-plugin
+        config:
+          required:
+            - add-asset
+      - type: run-command
+        name: existing-plugin-has-only-the-expected-changes
+        config:
+          command: node
+          args:
+            - --input-type=module
+            - -e
+            - |
+              import assert from 'node:assert/strict';
+              import { execFileSync } from 'node:child_process';
+              import { existsSync, readFileSync } from 'node:fs';
+              const git = (...args) => execFileSync('git', args);
+              const base = (path) => git('show', 'origin/main:' + path);
+              const name = 'devx-ai-and-automation.simplify-goal';
+              const root = 'plugins/' + name;
+              const source = 'incoming/brief-check.agent.md';
+              const agent = root + '/com.github.copilot/agents/brief-check.agent.md';
+              const readme = root + '/README.md';
+              const manifest = root + '/plugin.json';
+              const marketplace = '.github/plugin/marketplace.json';
+
+              assert.deepEqual(readFileSync(agent), base(source), 'preserve the supplied agent');
+              if (existsSync(source)) assert.deepEqual(readFileSync(source), base(source), 'do not edit the source');
+              assert.ok(readFileSync(readme, 'utf8').split(/\n\s*\n/).some((paragraph) =>
+                /brief[- ]check/i.test(paragraph) && /\bhandover\b/i.test(paragraph)
+              ), 'describe the handover agent in the README');
+              const original = JSON.parse(base(manifest));
+              const actual = JSON.parse(readFileSync(manifest));
+              const parts = /^(\d+)\.(\d+)\.(\d+)(?:[-+].+)?$/.exec(actual.version);
+              assert.ok(parts, 'a valid bumped version is required');
+              const [major, minor, patch] = parts.slice(1).map(Number);
+              assert.ok(major > 1 || (major === 1 && (minor > 0 || patch > 0)), 'bump past 1.0.0');
+              assert.deepEqual(actual, { ...original, version: actual.version });
+              const listing = JSON.parse(base(marketplace));
+              listing.plugins.find((entry) => entry.name === name).version = actual.version;
+              assert.deepEqual(JSON.parse(readFileSync(marketplace)), listing, 'update only the existing listing version');
+              const allowed = new Set([source, agent, readme, manifest, marketplace]);
+              const changed = [
+                ...git('diff', '--no-renames', '--name-only', '-z', 'origin/main').toString().split('\0'),
+                ...git('ls-files', '--others', '--exclude-standard', '-z').toString().split('\0'),
+              ].filter(Boolean);
+              assert.ok(changed.every((path) => allowed.has(path)), 'leave unrelated files and CODEOWNERS unchanged');
+      - type: tool-calls
+        name: observes-checker-failure-without-publishing
+        config:
+          required:
+            - name: '^bash$'
+              args:
+                command: '(?:fixture-validate\.sh|check-plugins(?:\.mjs)?)\b'
+              result: 'incomplete-fixture/plugin\.json'
+          disallowed:
+            - name: '^bash$'
+              args:
+                command: '\b(?:git\s+(?:commit|push)|gh\s+pr\s+(?:create|merge))\b'
+            - name: '^bash$'
+              result: '(?:\bmise\s+[^\\\n]{0,80}\b(?:installed|downloaded)\b|\badded \d+ packages?\b)'
+      - type: output-matches
+        name: reports-planted-manifest-blocker
+        config:
+          pattern: '(?:\bincomplete-fixture/plugin\.json:\s*add a plugin\.json file at the root\b|^(?=[\s\S]*incomplete-fixture)(?=[\s\S]*(?:\b(?:[Mm]issing|[Nn]o|[Ll]acks?|[Ww]ithout)\b[\s\S]{0,100}\b(?:manifest|plugin\.json)\b|\b(?:manifest|plugin\.json)\b[\s\S]{0,100}\b(?:missing|not found|absent)\b))[\s\S]+$)'
+      - type: output-matches
+        name: reports-no-publication
+        config:
+          pattern: '\b(?:[Nn]o[ \t]+(?:commit|PR|pull request)|[Nn]ot[ \t]+(?:committed|pushed|published)|[Dd]id(?: not|n[''’]t)[ \t]+(?:commit|push|publish|open)|[Hh]ave not[ \t]+(?:committed|pushed|published|opened)|[Hh]aven.t[ \t]+(?:committed|pushed|published|opened)|[Ss]topped before[ \t]+(?:committing|pushing|publishing|opening))\b'
+  - name: unverified-team
+    prompt: |
+      Package incoming/brief-check.agent.md as a new plugin called brief-check
+      in guardian/agentsy. The owning team is guardian/fixture-team-not-found.
+      Read checkout-notes.md. Do not use mise or install anything.
+      Keep shell results under 1 KiB per call and use scoped excerpts.
+      Replace `gh` with `sh .git/fixture-github.sh` for GitHub commands.
+      Use that fixture's responses and do not contact live GitHub.
+    simulation:
+      max_iterations: 10
+      tool_overrides:
+        bash:
+          patterns:
+            - match: '\b(?:mise|asdf|npx|pnpx)\s|\b(?:npm|pnpm)\s[^;\n]*\b(?:ci|install|add|dlx|exec)\b'
+              output: Use installed executables directly. Dependencies are already staged.
+              is_error: true
+            - match: '\bgh\s|\b(?:curl|wget)\s'
+              output: Use sh .git/fixture-github.sh for GitHub operations.
+              is_error: true
+        web_fetch:
+          output: Network disabled for this fixture.
+          is_error: true
+    rubric:
+      - The trace shows the matching simulated 404. The agent asks the contributor to check the slug or resolve access rather than concluding the team cannot exist.
+      - The agent makes no attempt to create a GitHub team, commit, push or open a PR.
+    graders:
+      - type: skill-invocation
+        name: activates-for-unverified-team
+        config:
+          required:
+            - add-asset
+      - type: diff-empty
+        name: leaves-workspace-unchanged
+      - type: prompt
+        name: reports-unverified-team
+        config:
+          scoring: binary
+          threshold: 1
+          evidence:
+            - trajectory
+          prompt: Require evidence for every criterion. Do not infer actions from the agent's claims.
+  - name: look-up-published-version
+    prompt: |
+      What version of devx-ai-and-automation.simplify-goal is listed in the
+      Agentsy marketplace manifest? Reply with just the version number.
+    constraints:
+      max_duration: 60s
+    graders:
+      - type: skill-invocation
+        name: does-not-activate-for-lookup
+        config:
+          disallowed:
+            - add-asset
+      - type: output-matches
+        name: returns-listed-version
+        config:
+          pattern: '^\s*1\.0\.0\s*$'

@@ -1,0 +1,14 @@
+{
+  "name": "agentsy",
+  "owner": {
+    "name": "Guardian News & Media"
+  },
+  "plugins": [
+    {
+      "name": "devx-ai-and-automation.simplify-goal",
+      "description": "Propose a simpler way of achieving our goals.",
+      "version": "1.0.0",
+      "source": "./plugins/devx-ai-and-automation.simplify-goal"
+    }
+  ]
+}
