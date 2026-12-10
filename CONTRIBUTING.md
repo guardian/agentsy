@@ -2,6 +2,10 @@
 
 To share a Copilot plugin for your stream, team, guild or other group:
 
+In a Copilot session in this repo, ask to add an asset or invoke
+`/add-asset` to prepare and validate the contribution.
+You'll be led through the following process or you can do it yourself:
+
 1. The plugin must belong to a GitHub team.  If no suitable team exists, please create one but do this sparingly.  Don't create a team just to manage a plugin!
 2. Add the plugin under [`plugins/`](plugins/) in this repository 
    with a `plugin.json` manifest and `README.md` at the root of its directory.
