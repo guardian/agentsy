@@ -110,7 +110,7 @@ flowchart TD
 
 ## Grading
 
-A trial is graded in two layers.
+A trial is graded in two layers. For help choosing checks for a new eval, see [Choosing a vally grader](vally-graders.md).
 
 ### Deterministic graders in eval.yaml
 
