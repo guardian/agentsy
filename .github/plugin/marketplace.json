@@ -33,6 +33,12 @@
       "source": "./plugins/devx-ai-and-automation.simplify-goal"
     },
     {
+      "name": "devx-ai-and-automation.general",
+      "description": "Consider Guardian recommendations when making engineering decisions.",
+      "version": "1.0.0",
+      "source": "./plugins/devx-ai-and-automation.general"
+    },
+    {
       "name": "devx-reliability-and-ops.ec2-to-ecs",
       "description": "Migrate applications from EC2 to ECS.",
       "version": "1.0.0",

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "devx-ai-and-automation.general",
+  "description": "Consider Guardian recommendations when making engineering decisions.",
+  "version": "1.0.0"
+}
