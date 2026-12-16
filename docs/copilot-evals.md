@@ -5,7 +5,8 @@ A summary of the six skills in the GitHub Copilot Evals plugin, when to use each
 Each skill maps to an `/eval` slash command, and Copilot also picks them up from plain requests such as "run the wrap-cfn eval". They all work on vally `.eval.yaml` definitions and the project's [.vally.yaml](/evals/.vally.yaml). Two further commands, `/eval status` and `/eval cancel`, control work in progress (see [Status and cancel](#status-and-cancel)).
 
 To use vally directly instead, see [vally-evals.md](vally-evals.md).
-
+/home/vscode/.local/share/mise/installs/node/24.24.0/bin/node
+/home/vscode/.local/share/mise/installs/npm-microsoft-vally-cli/0.22.0/node_modules/@microsoft/vally-cli
 ## Prerequisites
 
 | Dependency | Minimum | Notes |
@@ -29,6 +30,9 @@ The vally path includes its version, so set the runner up again after bumping va
    ```sh
    copilot plugin marketplace add github/evals
    copilot plugin install eval@github-copilot-evals
+   copilot config experimental true
+   copilot config autoUpdate false
+   export COPILOT_HOME=/workspaces/.vscode-state/1000/.copilot
    ```
 
 2. Start `copilot` in the repository root.

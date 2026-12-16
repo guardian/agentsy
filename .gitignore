@@ -1,2 +1,7 @@
 .idea/
 node_modules/
+
+# Eval output folders
+/vally-results/
+/vally-experiment-results/
+/evals/results/
