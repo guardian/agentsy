@@ -29,6 +29,7 @@ The vally path includes its version, so set the runner up again after bumping va
    ```sh
    copilot plugin marketplace add github/evals
    copilot plugin install eval@github-copilot-evals
+   copilot config experimental true
    ```
 
 2. Start `copilot` in the repository root.
