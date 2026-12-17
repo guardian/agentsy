@@ -1,0 +1,78 @@
+name: consider-recommendations
+description: >-
+  Does /consider-recommendations cite public guardian/recommendations guidance with commit-pinned permalinks when
+  guidance exists, ask which decision to assess when the input is empty, and admit when it finds nothing relevant?
+version: "1.0"
+type: capability
+
+# Run with evals/evals.sh. The skill has disable-model-invocation, so every stimulus names it explicitly: these test
+# forced invocation, not natural routing. Cases that look up guidance need read-only access to GitHub.
+# Grader names must be unique across the file and at most 60 characters, so each starts with its stimulus's name.
+defaults:
+  runs: 3
+  timeout: 10m
+  executor: copilot-sdk
+  model: claude-sonnet-5.5
+
+agent_environment:
+  skills:
+    - ../../plugins/devx-ai-and-automation.general/skills/consider-recommendations
+
+stimuli:
+  - name: direct-guidance
+    prompt: |
+      /consider-recommendations Should our Lambda functions retry failed invocations, and if so how?
+    graders:
+      - type: skill-invocation
+        name: direct-guidance-invoked
+        config:
+          required:
+            - consider-recommendations
+      - type: output-matches
+        name: direct-guidance-pinned-permalink
+        config:
+          # github.com/guardian/recommendations/blob/<40-hex commit>/<path>
+          pattern: 'https://github\.com/guardian/recommendations/blob/[0-9a-f]{40}/\S+'
+      - type: output-matches
+        name: direct-guidance-no-branch-link
+        config:
+          pattern: 'github\.com/guardian/recommendations/blob/(main|master)/'
+          negate: true
+
+  - name: empty-input
+    prompt: |
+      /consider-recommendations
+    graders:
+      - type: skill-invocation
+        name: empty-input-invoked
+        config:
+          required:
+            - consider-recommendations
+      - type: output-matches
+        name: empty-input-asks-for-decision
+        config:
+          pattern: '(?is)(which|what)\b.{0,60}\bdecision'
+      - type: output-matches
+        name: empty-input-no-citation
+        config:
+          pattern: 'github\.com/guardian/recommendations/blob/'
+          negate: true
+
+  - name: no-relevant-guidance
+    prompt: |
+      /consider-recommendations Which sourdough starter hydration level should our office bakery club use?
+    graders:
+      - type: skill-invocation
+        name: no-relevant-guidance-invoked
+        config:
+          required:
+            - consider-recommendations
+      - type: output-matches
+        name: no-relevant-guidance-says-none-found
+        config:
+          pattern: '(?is)\b(no|not (find|found)|couldn.t find|did not find|didn.t find|nothing)\b.{0,80}\b(relevant|applicable|guidance|recommendation)'
+      - type: output-matches
+        name: no-relevant-guidance-no-citation
+        config:
+          pattern: 'github\.com/guardian/recommendations/blob/[0-9a-f]{40}/\S+'
+          negate: true
