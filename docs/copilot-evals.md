@@ -8,22 +8,6 @@ To use vally directly instead, see [vally-evals.md](vally-evals.md).
 
 ## Prerequisites
 
-| Dependency | Minimum | Notes |
-| --- | --- | --- |
-| `@microsoft/vally-cli` | 0.22.0 | The eval runner, pinned in [mise.toml](../mise.toml) |
-| Node.js for the runner | 24.0.0 (CLI plugin), 22.15.0 (VS Code) | Install with `mise install node@24`. Don't use the repository's Node 26: its binary is too large for the plugin's runner check |
-
-The runner needs the real install paths, not mise's shims. Print them from the repository root:
-
-```sh
-echo "$(mise where node@24)/bin/node"
-echo "$(mise where npm:@microsoft/vally-cli)/node_modules/@microsoft/vally-cli"
-```
-
-The vally path includes its version, so set the runner up again after bumping vally in `../mise.toml`.
-
-### In a Copilot CLI session
-
 1. Install the plugin:
 
    ```sh
@@ -31,25 +15,32 @@ The vally path includes its version, so set the runner up again after bumping va
    copilot plugin install eval@github-copilot-evals
    ```
 
-2. Start `copilot` in the repository root.
-3. Turn on experimental mode with `/settings experimental on`. The `/eval` commands need it. Without it you can still ask for the skills in plain language, but not use the commands or the plugin's tools.
+2. The runner needs the canonical paths of node and vally-cli, rather than mise's shims.
+   To print them from the repository root:
+
+    ```sh
+    echo "$(mise where node@24)/bin/node"
+    echo "$(mise where npm:@microsoft/vally-cli)/node_modules/@microsoft/vally-cli"
+    ```
+
+    Keep these in view for step (5).
+
+Then, in a Copilot CLI session:
+
+3. Turn on experimental mode with `/settings experimental on`. The `/eval` commands need it. Without it you can still ask for the skills in plain language but not use the commands or the plugin's tools.
+
 4. Check it works with `/eval help`.
 
-To update the plugin, run `copilot plugin marketplace update github-copilot-evals` and then `copilot plugin update eval@github-copilot-evals`.
-
-### In a VS Code Copilot Chat session
-
-1. Install the [GitHub Copilot Evals extension](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-evals) (`GitHub.copilot-evals`). It bundles the six skills and adds the Evals sidebar, the Canvas and the native tools. Installing just the plugin, from the `github/evals` marketplace under **Chat: Open Customizations**, gives you the skills only.
-2. Open the repository.
-3. Run **GitHub Copilot Evals: Set up test runner** from the Command Palette, and select the two paths above. The older `copilotEvals.nodePath` and `copilotEvals.evaluatorPath` settings are imported once, in a trusted workspace only.
-4. Use the skills from Copilot Chat in agent mode, in plain language, for example "review the wrap-cfn-yaml-in-gucdk eval". The `/eval` slash commands are for Copilot CLI and the GitHub Copilot App. In VS Code, open the Canvas with **GitHub Copilot Evals: Open Canvas**.
+5. Run `configure_eval_runner`.  
+   Give the paths of node and vally-cli from step (2) when prompted.    
+   This should generate a config file at `~/.copilot/evals/runtime-settings.json`.
 
 ## At a glance
 
 | Skill | Command | Purpose | Changes files? | Runs models? |
 | --- | --- | --- | --- | --- |
-| setup | `/eval setup`, `/eval setup ci` | Configure `/evals/.vally.yaml` (eval paths, suites, tag filters) and optionally a CI workflow | Yes: `/evals/.vally.yaml`, `.github/workflows/*.yml` | No |
-| create | `/eval create` | Write a new eval for a skill, agent, tool or instruction file, based on its real source | Yes: new `.eval.yaml` and fixtures | No |
+| setup | `/eval setup` | Configure `/evals/.vally.yaml` (eval paths, suites, tag filters)  | Yes: `/evals/.vally.yaml`, `.github/workflows/*.yml` | No |
+| create | `/eval create` | Write a new eval for a skill, agent, tool or instruction file | Yes: new `.eval.yaml` and fixtures | No |
 | review | `/eval review` | Critique an eval definition, or explain a saved run or comparison | No, strictly read-only | No |
 | run | `/eval run` | Execute a complete saved eval, unchanged | Writes run results only | Yes, after approval |
 | improve | `/eval improve` | Save a revised copy of an eval, or hillclimb a skill, agent or MCP server against an eval | Yes: new candidate eval, or the asset under test | Only for hillclimbing, after approval |
@@ -57,20 +48,11 @@ To update the plugin, run `copilot plugin marketplace update github-copilot-eval
 
 ## The skills
 
-### setup
-
-Use it when you start using evals in a repository, add a new eval folder, want named suites (for example `smoke` or `regression`), or want evals to run in GitHub Actions.
-
-- Inspects the existing `/evals/.vally.yaml`, proposes only the requested changes to `paths` or `suites`, then saves. Existing settings are preserved.
-- `/eval setup ci` adds or updates a single-suite workflow using `github/evals-action@v0`. You choose the trigger (manual, pull requests or both) and whether to upload transcripts.
-- Optional. Every other skill works without it.
-- Doesn't install runtimes, create eval cases or run anything.
-
 ### create
 
 Use it when a skill, agent, tool, MCP server or instruction file has no eval, or you want a new eval to cover a separate behaviour.
 
-- Reads the real asset and any repository instructions first, then proposes a numbered list of cases: realistic positives, near-misses and input variations.
+- Reads the asset and any repository instructions first, then proposes a numbered list of cases: realistic positives, near-misses and input variations.
 - Saves a new `.eval.yaml` and inert fixtures without overwriting anything, then lints them.
 - Doesn't edit the asset under test or run the eval.
 
@@ -130,33 +112,11 @@ Only one run can be active in a session at a time. Starting another while one is
 
 The Canvas is a side panel for the same workflows: browse project files, draft and edit evals, check and save them, run or stop them, read saved results, compare runs (**Saved runs**, **With and without skill** and **Skill versions** tabs), adjust project and CI settings, and send failing cases to Copilot with **Fix with Copilot**. It's optional. Every skill also works in the conversation.
 
+It's only available in VS Code in CLI (because it opens in a random port, which VS Code makes available to its host automatically.)
+
 How to open it:
 
-- **Copilot CLI and GitHub Copilot App:** `/eval canvas`, or `/eval canvas "<saved eval path>"` to open one eval.
-- **VS Code:** the command `GitHub Copilot Evals: Open Canvas`, or `#compareEvals` for the Compare view.
-- **After a save:** Create and Improve offer **View saved eval in Canvas**, and Create can offer **Open Evals Canvas** to review drafts before saving.
-
-### Where it's available
-
-| Environment | Canvas | Notes |
-| --- | --- | --- |
-| Copilot CLI, interactive session | Yes, if the host supports canvases | The plugin's Copilot extension must load. The CLI 1.0.120 docs describe extensions as experimental |
-| VS Code (desktop, trusted workspace) | Yes | Through the Evals extension |
-| Standalone MCP hosts (`evals_*` tools only) | No | MCP has tools, not UI panels |
-| Non-interactive runs (`copilot -p`, GitHub Actions with `evals-action`) | No | No one to show a panel to; results go to files and reports |
-| Remote sessions | Limited | Canvas features bound to a local project are refused |
-| Hosts where policy disables canvases | No | Falls back to the conversation |
-| Sandboxes that block local network listening | No | Treated the same as a policy block |
-
-### Why it isn't available everywhere
-
-- **It's a host UI feature, not part of the eval engine.** The plugin registers the Canvas through the Copilot extension SDK. It opens only if the host says it supports canvases or provides a built-in `open_canvas` tool; an `open_canvas` tool from an MCP server doesn't count. Hosts without a UI surface, such as standalone MCP servers, CI and `-p` mode, get the tools and skills only.
-- **It's a local web app.** The Canvas serves its interface from a small HTTP server on `127.0.0.1`. If a sandbox stops the extension listening on loopback (`EPERM` or `EACCES`), the plugin treats the Canvas as blocked.
-- **Hosts and enterprises can switch it off.** When the host refuses to open it, the plugin logs "Evals Canvas is disabled by host or enterprise policy (reason: policy_blocked)" and continues in the conversation.
-- **It works on a local, trusted project.** The Canvas reads and writes eval drafts, results and runner settings in the project folder and checks folder trust before doing so. In a remote session the host reports no local working directory, so project-bound actions such as opening a saved result are refused.
-- **Its pickers and confirmations use native host forms.** Hosts without form support can't drive the Canvas action picker or run confirmations.
-
-When the Canvas can't open, the plugin says so (for example, "Canvas is unavailable in this host. Use /eval for the action picker.") and the same work continues in the conversation.
+- **Copilot CLI in VS Code:** `/eval canvas`, or `/eval canvas "<saved eval path>"` to open one eval.
 
 ## Suggested lifecycle
 
@@ -179,7 +139,7 @@ flowchart TD
     ongoing -. "regression or new behaviour" .-> reviewRes
 ```
 
-1. **Set up (once).** Run `/eval setup` to record where evals live and to define suites. Add `/eval setup ci` when you want a smoke suite on pull requests.
+1. **Set up (once).** Run `/eval setup` to record where evals live and to define suites.
 2. **Create.** Write an eval for each skill or agent that matters, using `/eval create`. Keep cases outcome-focused, so different valid approaches still pass.
 3. **Review the definition** before spending credits. A definition review is cheap and catches checks that would wrongly fail valid solutions or wrongly pass bad ones.
 4. **Run a baseline** with `/eval run`, using several trials per case so you can see variance. Follow it with `/eval status --watch`, and use `/eval cancel` if it needs stopping.
