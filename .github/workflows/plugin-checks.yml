@@ -61,7 +61,7 @@ jobs:
             npm --prefix checks --silent run check-plugins
           fi
 
-      - uses: github/evals-action@v0.2.3
+      - uses: github/evals-action@v0
         with:
           working-directory: evals
           suite: all
